@@ -95,7 +95,12 @@ final class GravityDocument: NSDocument {
         guard model.pdf.allowsPrinting else { throw PDFError.readOnly }
         // Job destinations and page ranges must not become document defaults.
         let jobInfo = printInfo.copy() as! NSPrintInfo
-        jobInfo.dictionary().addEntries(from: printSettings)
+        var overrides = printSettings
+        let scaling = overrides.removeValue(forKey: .scalingFactor) as? NSNumber
+        jobInfo.dictionary().addEntries(from: overrides)
+        // The setter also updates the native print settings. Replacing only the
+        // dictionary entry reports the new scale but still renders at 100%.
+        if let scaling = scaling { jobInfo.scalingFactor = CGFloat(truncating: scaling) }
         // The PDF already includes its margins. Center on the physical sheet and
         // clip at actual size; leave explicitly requested print scaling intact.
         jobInfo.topMargin = 0

@@ -100,7 +100,7 @@ final class DocumentWindow: NSWindowController, NSCollectionViewDataSource, NSCo
     private var pageTitles: [Int: String] = [:]
     private var outlineLocations: [(page: Int, item: PDFOutline)] = []
     private var organizing = false
-    private var showingPages = false
+    private var showingPages = true
     private var sidebarVisible = true
     private var searching = false
     private var updating = false
@@ -142,6 +142,7 @@ final class DocumentWindow: NSWindowController, NSCollectionViewDataSource, NSCo
         navigationCount.alignment = .right
         guidance.alignment = .right
         brandMark.image = DocumentTheme.brandMark
+        brandMark.identifier = NSUserInterfaceItemIdentifier("brandMark")
         brandMark.imageScaling = .scaleProportionallyDown
         commands.bottomRule = true
         header.draggable = true
@@ -166,8 +167,8 @@ final class DocumentWindow: NSWindowController, NSCollectionViewDataSource, NSCo
         controls["save"]?.outlined = true
         commands.addSubview(applicationMenus)
         applicationMenus.closeMenus = { [weak self] in self?.toggleApplicationMenus(nil) }
-        add("outline", "Outline", nil, "Document outline", #selector(showOutline(_:)), to: sidebar)
         add("pages", "Pages", nil, "Page thumbnails", #selector(showPages(_:)), to: sidebar)
+        add("outline", "Outline", nil, "Document outline", #selector(showOutline(_:)), to: sidebar)
         controls["outline"]?.selectionStyle = .navigation
         controls["pages"]?.selectionStyle = .navigation
         add("previous", "", "chevron.left", "Previous page", #selector(previousPage(_:)), to: context)
@@ -322,7 +323,7 @@ final class DocumentWindow: NSWindowController, NSCollectionViewDataSource, NSCo
         let sidebarWidth: CGFloat = sidebarVisible && width >= 700 ? (width < 1000 ? 210 : 236) : 0
         let bodyY = WorkspaceMetrics.headerHeight + commandHeight
         header.frame = NSRect(x: 0, y: 0, width: width, height: WorkspaceMetrics.headerHeight)
-        brandMark.frame = NSRect(x: 20, y: 9, width: 22, height: 22)
+        brandMark.frame = NSRect(x: 17, y: 9, width: 22, height: 22)
         brand.frame = NSRect(x: 48, y: 10, width: 64, height: 20)
         titleLabel.frame = NSRect(x: 210, y: 3, width: max(0, width - 420), height: 18)
         documentState.frame = NSRect(x: 210, y: 21, width: max(0, width - 420), height: 16)
@@ -344,8 +345,8 @@ final class DocumentWindow: NSWindowController, NSCollectionViewDataSource, NSCo
             window?.makeFirstResponder(organizing ? organizer : pdfView)
         }
         sidebar.frame = NSRect(x: 0, y: bodyY, width: sidebarWidth, height: bodyHeight)
-        place("outline", 12, 10, max(0, (sidebarWidth - 24) / 2), 36)
-        place("pages", sidebarWidth / 2, 10, max(0, (sidebarWidth - 24) / 2), 36)
+        place("pages", 12, 10, max(0, (sidebarWidth - 24) / 2), 36)
+        place("outline", sidebarWidth / 2, 10, max(0, (sidebarWidth - 24) / 2), 36)
         navigationTitle.frame = NSRect(x: 20, y: 65, width: max(0, sidebarWidth - 95), height: 18)
         navigationCount.frame = NSRect(x: sidebarWidth - 75, y: 65, width: 55, height: 18)
         navigationPosition.frame = NSRect(x: 20, y: bodyHeight - 30, width: max(0, sidebarWidth - 40), height: 18)

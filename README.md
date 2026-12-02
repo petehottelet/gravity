@@ -33,11 +33,16 @@ Read PDFs, fill existing form fields, and rearrange, combine, cut, copy and past
   </tr>
 </table>
 
+<details>
+  <summary>Application menus</summary>
+  <p><img src="docs/readme-menus-framed.png" alt="Windows application menus with the three-dot toggle directly after Help and Pages selected in the sidebar" width="1200"></p>
+</details>
+
 ## Features
 
 The following reading and page-organizing controls describe the Windows app. macOS coverage is listed below.
 
-The Windows interface uses bundled Lucide icons, a **Read / Organize** switch, and a shared **Outline / Pages** sidebar. Click the **Gravity logo** or the **…** button beside **Open** to fade the command row into labeled **File / Edit / View / Go / Pages / Help** menus. Click the logo again or the dots after Help to restore Open and the document controls. The row stays in place, and Windows animation preferences are respected. F10, menu access keys, the command palette, and keyboard shortcuts remain available. Primary controls use rounded targets, with page-specific commands above the document and save state below it. Drag any outer window edge or corner to resize.
+The Windows interface uses bundled Lucide icons, a **Read / Organize** switch, and a shared **Pages / Outline** sidebar. Click the **Gravity logo** or the **…** button beside **Open** to fade the command row into labeled **File / Edit / View / Go / Pages / Help** menus. Click the logo again or the dots after Help to restore Open and the document controls. The row stays in place, and Windows animation preferences are respected. F10, menu access keys, the command palette, and keyboard shortcuts remain available. Primary controls use rounded targets, with page-specific commands above the document and save state below it. Drag any outer window edge or corner to resize.
 
 **Reading**
 - Continuous scrolling, or one page (or spread) at a time. Single, facing, and book (cover alone) layouts.
@@ -195,11 +200,13 @@ open bin/Gravity.app
 
 This compiles `arm64` and `x86_64` into a universal app using system PDFKit. No PDF engine download, .NET, or third-party package is required. Copy `bin/Gravity.app` to Applications if desired. Use **File → File Associations…** to see the current PDF viewer and explicitly choose Gravity as the default. The bundle includes separate app and PDF document icons.
 
-The native app opens to **Home**, with Open PDF, Combine PDFs, recent documents, and PDF file drops. Closing the last document returns to Home. The document workspace uses the same hierarchy as Windows, with a **Read / Organize** switch, an **Outline / Pages** sidebar, and a header showing the filename, page count, and save state. Compact toolbars, native Mac window controls, document tabs, menus, system typography, and SF Symbols keep the workspace familiar on macOS. The ellipsis opens application menus within the command bar; native menus remain available.
+The native app opens to **Home**, with Open PDF, Combine PDFs, recent documents, and PDF file drops. Closing the last document returns to Home. The document workspace uses the same hierarchy as Windows, with a **Read / Organize** switch, a **Pages / Outline** sidebar, and a header showing the filename, page count, and save state. Compact toolbars, native Mac window controls, document tabs, menus, system typography, and SF Symbols keep the workspace familiar on macOS. The ellipsis opens application menus within the command bar; native menus remain available.
 
 **File → App Key Color…** changes the accent, selections, logo, and live Dock icon across open windows. The setting is saved locally, defaults to Gravity blue, and adapts control colors for readable contrast.
 
 **Read** includes continuous scrolling, page-number navigation, zoom presets and Fit Page, bookmark navigation, text selection, a collapsible Find bar, printing, and form filling. **Add Text** places editable text overlays with font, size, and position controls. Double-click added text to edit or delete it; this does not replace the original page text.
+
+**Printing:** Gravity centers PDF pages on the sheet without automatically resizing them. For actual-size output, turn off **Paper Handling → Scale to Fit Paper Size** and use **100%** wherever a separate scale control is available. Choose the paper size loaded in the printer. Content outside the printer's printable area can be clipped at actual size, including on oversized pages. Use the print dialog's scaling controls when you want the document resized to fit.
 
 **Organize** shows a thumbnail grid with multi-page selection and visible Rotate, Duplicate, Delete, and movement actions. Drag selected pages to reorder them in the grid or Pages sidebar. Actions wrap in smaller windows; the sidebar hides automatically below 700 points and can also be toggled manually. Double-click a thumbnail or press Return to read it. **More** and the **Pages** menu provide cut/copy/paste across documents, moving pages earlier/later, blank-page insertion, inserting PDFs, and extraction. Changes support undo/redo and standard save/close prompts.
 
@@ -217,7 +224,7 @@ bash build-macos.sh --test --package
 
 This writes `dist/Gravity-1.0.0-mac-universal.zip`. Local builds use an ad-hoc signature; they are not Developer ID signed or notarized for distribution.
 
-For native regression tests and screenshots of generated sample documents, run `bash build-macos.sh --snapshots` on a Mac. This checks Home and document lifecycle, recent files, combining, image import/export, color persistence and contrast, explicit file association changes, text overlays, drag reordering, undo, search, save state, and narrow layouts. Association tests use a fake system handler; color tests use isolated preferences. Captures are written to the ignored `output/mac-ui/` directory.
+For native regression tests and screenshots of generated sample documents, run `bash build-macos.sh --snapshots` on a Mac. This checks Home and document lifecycle, recent files, combining, image import/export, color persistence and contrast, explicit file association changes, text overlays, drag reordering, undo, search, save state, printing, and narrow layouts. Printing tests save temporary PDFs and measure their size and centering; they never send a job to a physical printer. Association tests use a fake system handler; color tests use isolated preferences. Captures are written to the ignored `output/mac-ui/` directory.
 
 ## Building
 
@@ -312,7 +319,7 @@ Saving builds the real PDF with the bundled engine in four steps:
 - Reads PDF documents. Windows can convert PNG, JPEG and BMP images into PDF pages; macOS also accepts TIFF and HEIC. Other document formats are not supported.
 - No OCR or general annotation editor. macOS can add and edit free-text overlays. Form filling is limited to existing AcroForm fields.
 - Pages pasted in from *other* files don't bring those files' bookmarks along. The original document's bookmarks are kept.
-- Printing sends each page as an image at up to 300 DPI, scaled to fit the paper.
+- Windows printing sends each page as an image at up to 300 DPI, scaled to fit the paper. macOS uses PDFKit and preserves actual size by default.
 - Startup time depends on how many fonts are installed. GDI+ (used by all WinForms apps) scans the installed fonts once per process. With about 2,800 font families, that scan alone takes about 0.65 s and the window appears in about 0.8 s. Gravity overlaps the scan with loading the document. Machines with a typical font set start noticeably faster.
 
 ## UI concept

@@ -93,7 +93,20 @@ final class GravityDocument: NSDocument {
 
     override func printOperation(withSettings printSettings: [NSPrintInfo.AttributeKey: Any]) throws -> NSPrintOperation {
         guard model.pdf.allowsPrinting else { throw PDFError.readOnly }
-        guard let operation = model.pdf.printOperation(for: printInfo, scalingMode: .pageScaleToFit, autoRotate: true) else { throw PDFError.write }
+        // Job destinations and page ranges must not become document defaults.
+        let jobInfo = printInfo.copy() as! NSPrintInfo
+        jobInfo.dictionary().addEntries(from: printSettings)
+        // The PDF already includes its margins. Center on the physical sheet and
+        // clip at actual size; leave explicitly requested print scaling intact.
+        jobInfo.topMargin = 0
+        jobInfo.bottomMargin = 0
+        jobInfo.leftMargin = 0
+        jobInfo.rightMargin = 0
+        jobInfo.isHorizontallyCentered = true
+        jobInfo.isVerticallyCentered = true
+        jobInfo.horizontalPagination = .clip
+        jobInfo.verticalPagination = .clip
+        guard let operation = model.pdf.printOperation(for: jobInfo, scalingMode: .pageScaleNone, autoRotate: true) else { throw PDFError.write }
         return operation
     }
 }

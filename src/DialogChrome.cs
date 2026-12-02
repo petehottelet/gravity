@@ -13,7 +13,6 @@ namespace Gravity
         internal readonly Panel Content;
         internal const int CornerRadius = 8;
         private readonly DialogHeading heading;
-        private bool nativeCorners;
 
         internal GravityDialog(string title, int width, int height)
         {
@@ -46,13 +45,13 @@ namespace Gravity
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            nativeCorners = TryRoundNativeWindow();
+            TryRoundNativeWindow();
             UpdateWindowShape();
         }
 
         protected virtual bool TryRoundNativeWindow()
         {
-            // Match the main window's Windows 11 corners and retain its native shadow.
+            // Request Windows 11's rounded treatment when the compositor supports it.
             try { int corners = 2; return DwmSetWindowAttribute(Handle, 33, ref corners, sizeof(int)) == 0; }
             catch (DllNotFoundException) { return false; }
             catch (EntryPointNotFoundException) { return false; }
@@ -71,10 +70,11 @@ namespace Gravity
         {
             if (!IsHandleCreated || Width <= 0 || Height <= 0) return;
             Region previous = Region;
-            if (nativeCorners || WindowState == FormWindowState.Maximized) Region = null;
+            if (WindowState == FormWindowState.Maximized) Region = null;
             else
             {
-                // Windows 10 does not support the DWM corner preference.
+                // Accepting the DWM preference does not guarantee rounding for custom
+                // non-client frames. Clip the actual window on both Windows 10 and 11.
                 using (var graphics = CreateGraphics())
                 using (var shape = Theme.RoundRect(new RectangleF(0, 0, Width, Height), CornerRadius * graphics.DpiX / 96f))
                     Region = new Region(shape);

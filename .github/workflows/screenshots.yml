@@ -1,0 +1,31 @@
+name: macOS screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build, test, and capture generated sample documents
+        run: bash build-macos.sh --snapshots
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-screenshots
+          path: |
+            output/mac-ui/reading.png
+            output/mac-ui/menus.png
+            output/mac-ui/pages.png
+            output/mac-ui/organizing.png
+            output/mac-ui/organizing-narrow.png
+            output/mac-ui/home.png
+            output/mac-ui/home-menus.png
+            output/mac-ui/text-editor.png
+          if-no-files-found: error
+          retention-days: 7

@@ -47,7 +47,7 @@ final class WorkspaceMenus: NSView {
             button.imagePosition = showsIcons ? .imageLeading : .noImage
             x += width + gap
         }
-        closeButton.frame = NSRect(x: bounds.width - 44, y: 6, width: 32, height: WorkspaceMetrics.buttonHeight)
+        closeButton.frame = NSRect(x: x, y: 6, width: 32, height: WorkspaceMetrics.buttonHeight)
     }
     override func setFrameSize(_ size: NSSize) { super.setFrameSize(size); needsLayout = true }
     @objc private func openMenu(_ sender: NSButton) {

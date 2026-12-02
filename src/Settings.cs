@@ -23,7 +23,7 @@ namespace Gravity
         public List<RecentFile> Recent = new List<RecentFile>();
         public bool ShowBookmarks = true;
         public int SidebarWidth = 236;
-        public bool ShowPages;
+        public bool ShowPages = true;
         public int PagePanelWidth = 240;
         public Rectangle WindowBounds = Rectangle.Empty;
         public bool Maximized;

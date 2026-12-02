@@ -79,7 +79,7 @@ namespace Gravity
             bOutline.Margin = bPages.Margin = Padding.Empty;
             bOutline.Click += delegate { ShowNavigation(false); };
             bPages.Click += delegate { ShowNavigation(true); };
-            navigationTools.Items.AddRange(new ToolStripItem[] { bOutline, bPages });
+            navigationTools.Items.AddRange(new ToolStripItem[] { bPages, bOutline });
             var metadata = new Panel { Dock = DockStyle.Top, Height = S(42), Padding = new Padding(S(20), 0, S(20), 0) };
             navigationTitle = new SingleLineLabel { Dock = DockStyle.Fill, ForeColor = Theme.SubtleText, Font = new Font("Segoe UI Semibold", 8.25f),
                 TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
@@ -110,6 +110,7 @@ namespace Gravity
             toolbar.Dock = DockStyle.None; toolbar.Width = S(268); toolbar.LayoutStyle = ToolStripLayoutStyle.HorizontalStackWithOverflow;
             commandBar.Controls.Add(toolbar);
             openingTools = ShellTools(58); openingTools.Dock = DockStyle.None; openingTools.Width = S(214);
+            openingTools.Padding = new Padding(S(8), S(3), S(10), S(3));
             openingTools.Items.AddRange(new ToolStripItem[] { bSidebar, bOpen, bMenu }); commandBar.Controls.Add(openingTools);
             modeTools = new SegmentStrip { AutoSize = false, Dock = DockStyle.None, GripStyle = ToolStripGripStyle.Hidden,
                 Padding = new Padding(S(3)), CanOverflow = false, TabStop = true, ImageScalingSize = new Size(S(20), S(20)),

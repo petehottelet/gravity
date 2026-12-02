@@ -14,13 +14,17 @@ namespace Gravity.Tests
         [DllImport("user32.dll")]
         private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
 
-        [DllImport("dwmapi.dll")]
-        private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
-
         private sealed class FallbackDialog : GravityDialog
         {
             internal FallbackDialog() : base("Rounded dialog", 300, 200) { }
             protected override bool TryRoundNativeWindow() { return false; }
+            internal void RecreateWindow() { RecreateHandle(); }
+        }
+
+        private sealed class AcceptedCornerDialog : GravityDialog
+        {
+            internal AcceptedCornerDialog() : base("Rounded dialog", 300, 200) { }
+            protected override bool TryRoundNativeWindow() { return true; }
             internal void RecreateWindow() { RecreateHandle(); }
         }
 
@@ -97,6 +101,18 @@ namespace Gravity.Tests
 
         internal static void Run()
         {
+            // DWM can accept the preference without rounding a custom window frame.
+            using (var accepted = new AcceptedCornerDialog())
+            {
+                Show(accepted); CheckRoundedRegion(accepted, "accepted corner preference");
+                accepted.Size = new Size(420, 360); Application.DoEvents();
+                CheckRoundedRegion(accepted, "resized accepted corner preference");
+                accepted.Scale(new SizeF(1.5f, 1.5f)); Application.DoEvents();
+                CheckRoundedRegion(accepted, "scaled accepted corner preference");
+                accepted.RecreateWindow(); Application.DoEvents();
+                CheckRoundedRegion(accepted, "recreated accepted corner preference");
+                accepted.Close();
+            }
             using (var fallback = new FallbackDialog())
             {
                 Show(fallback); CheckRoundedRegion(fallback, "fallback dialog");
@@ -117,13 +133,7 @@ namespace Gravity.Tests
             using (var editor = new FormEditor(fields, 0, 0))
             {
                 Show(editor); CheckLayout(editor, "form dialog"); Capture(editor, "form");
-                if (editor.Region != null) CheckRoundedRegion(editor, "form dialog");
-                else
-                {
-                    int preference;
-                    SelfTest.Check(DwmGetWindowAttribute(editor.Handle, 33, out preference, sizeof(int)) == 0 && preference == 2,
-                        "form dialog requests native rounded corners");
-                }
+                CheckRoundedRegion(editor, "form dialog");
                 var input = Children(editor).OfType<TextBox>().First();
                 SelfTest.Check(input.Focused, "rounded form field receives initial keyboard focus");
                 input.SelectAll(); input.SelectedText = "Updated guest";
@@ -140,6 +150,7 @@ namespace Gravity.Tests
                 SendMessage(editor.Handle, 0x86, (IntPtr)1, IntPtr.Zero);
                 Capture(editor, "form-activated");
                 editor.Size = editor.MinimumSize; Application.DoEvents();
+                CheckRoundedRegion(editor, "minimum form dialog");
                 CheckLayout(editor, "minimum form dialog"); Capture(editor, "form-minimum");
                 typeof(Form).GetMethod("ProcessDialogKey", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(editor, new object[] { Keys.Escape });
                 SelfTest.Check(editor.DialogResult == DialogResult.Cancel, "Escape still cancels the styled form dialog");

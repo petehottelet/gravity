@@ -304,7 +304,7 @@ The lower status strip reports page position or selection count on the left, and
 
 ### App Dialogs
 
-The outer dialog frame uses rounded corners matching the main window: native Windows 11 rounding, with an 8px DPI-scaled rounded region on Windows 10. The border follows the curve, and resizing preserves the corner shape.
+The outer dialog frame uses an 8px DPI-scaled rounded region on Windows 10 and 11, keeping the corners rounded even when the system does not apply its native treatment. The border follows the curve, and resizing preserves the corner shape.
 
 Form filling, text and password prompts, combining files, export, image import, keyboard shortcuts, command search, and job progress share an integrated 56px heading with the main window's flat Close control. Chrome and action footers use the cool neutral surface; content stays white. Titles use Segoe UI Semibold at 12pt, with 9.5pt body text. Actions use 36px rounded buttons, a blue primary action, and a neutral outlined secondary action. A 72px footer keeps actions separate from scrollable content.
 

@@ -13,7 +13,7 @@ document.querySelectorAll('[data-scene]').forEach(button => button.addEventListe
   const scene = button.dataset.scene;
   document.querySelectorAll('[data-scene]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
   reference.src = scene === 'reading' ? '../reading.png' : '../organize.png';
-  reference.alt = `Existing Gravity ${scene} view, saved reference`;
+  reference.alt = `Current Gravity ${scene} view`;
   draft.src = `draft.html?mode=${scene}&embed=1`;
   document.querySelector('.open-draft').href = `draft.html?mode=${scene}`;
 }));

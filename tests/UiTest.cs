@@ -163,6 +163,9 @@ namespace Gravity.Tests
             Check(Brand.Lockup != null && Brand.Lockup.Width > Brand.Lockup.Height * 3, "embedded logo lockup loads");
             Check(Brand.Mark != null && Brand.Mark.Width > 0, "approved G artwork is embedded in the application");
             Check(active() == tabs[2] && view.Visible && view.PageCount == 2, "last file is active in the reading view");
+            Check(Field<ToolStripButton>(form, "bPages").Checked && Field<Panel>(form, "pagePanel").Visible,
+                "documents with bookmarks also start with Pages selected");
+            Field<ToolStripButton>(form, "bOutline").PerformClick();
             CheckSaveStatus("Original", "file-text");
             var readButton = Field<ToolStripButton>(form, "bRead");
             var organizeButton = Field<ToolStripButton>(form, "bOrganize");
@@ -530,6 +533,13 @@ namespace Gravity.Tests
         private static void PagePanelTests(string dir)
         {
             Console.WriteLine("-- collapsible pages panel");
+            string settingsPath = Path.Combine(dir, "sidebar-settings.txt");
+            Check(AppSettings.Load(settingsPath).ShowPages, "missing settings default to Pages");
+            File.WriteAllText(settingsPath, "sidebar=236\n");
+            Check(AppSettings.Load(settingsPath).ShowPages, "settings without a sidebar tab default to Pages");
+            var savedSettings = new AppSettings { ShowPages = false };
+            Check(savedSettings.TrySave(settingsPath) && !AppSettings.Load(settingsPath).ShowPages,
+                "an explicitly saved Outline preference is still restored");
             string a = Path.Combine(dir, "panel-A.pdf"), b = Path.Combine(dir, "panel-B.pdf");
             File.Copy(Path.Combine(dir, "A.pdf"), a, true);
             File.Copy(Path.Combine(dir, "B.pdf"), b, true);
@@ -538,7 +548,7 @@ namespace Gravity.Tests
             form.Show();
             Pump(300);
             Key(Keys.Alt | Keys.D1);
-            CapturePanel("no-outline");
+            CapturePanel("pages-default");
             var tabs = Field<List<DocTab>>(form, "tabs");
             var view = Field<DocView>(form, "view");
             var org = Field<OrganizerView>(form, "organizer");
@@ -548,9 +558,18 @@ namespace Gravity.Tests
             string original = Texts(doc);
             int count = doc.Pages.Count;
             var sidebar = Field<Panel>(form, "sidebar");
-            Check(sidebar.Visible && !panel.Visible && Field<ToolStripButton>(form, "bOutline").Checked,
-                "reader starts with the outline tab in the shared sidebar");
-            Field<ToolStripButton>(form, "bPages").PerformClick();
+            var pagesButton = Field<ToolStripButton>(form, "bPages");
+            var outlineButton = Field<ToolStripButton>(form, "bOutline");
+            Check(sidebar.Visible && panel.Visible && pagesButton.Checked && !outlineButton.Checked,
+                "reader starts with Pages selected and thumbnails visible");
+            Check(pagesButton.Bounds.Right <= outlineButton.Bounds.Left &&
+                Field<ToolStrip>(form, "navigationTools").Items[0] == pagesButton,
+                "Pages is left of Outline and first in sidebar navigation order");
+            outlineButton.PerformClick();
+            Check(!panel.Visible && outlineButton.Checked && !pagesButton.Checked,
+                "Outline remains selectable after starting on Pages");
+            CapturePanel("no-outline");
+            pagesButton.PerformClick();
             Check(panel.Visible && view.Visible && org.Visible && org.SidebarMode, "pages panel opens alongside the reader");
             Check(panel.Controls.Cast<Control>().Where(control => control != Field<Panel>(form, "pageBody")).All(control => !control.Visible),
                 "Pages navigation rail contains no inherited editing strips or redundant selection labels");
@@ -688,6 +707,7 @@ namespace Gravity.Tests
             foreach (int width in new[] { 1200, 800, form.MinimumSize.Width })
             {
                 form.Width = width; Pump(30);
+                if (hasDocument) CheckOpeningAlignment(width);
                 var open = Field<ToolStripButton>(form, "bOpen");
                 Check(toggle.Owner == opening && toggle.Bounds.Left >= open.Bounds.Right &&
                     toggle.Bounds.Left - open.Bounds.Right <= 6 && opening.ClientRectangle.Contains(toggle.Bounds),
@@ -787,6 +807,42 @@ namespace Gravity.Tests
                 var area = new Rectangle(0, 0, form.Width, Field<CommandBar>(form, "commandBar").Bottom);
                 using (var crop = bitmap.Clone(area, bitmap.PixelFormat)) crop.Save(Path.Combine(folder, name + ".png"));
             }
+        }
+
+        private static void CheckOpeningAlignment(int width)
+        {
+            var brand = Field<DocumentHeader>(form, "shellHeader").BrandAction;
+            var opening = Field<ToolStrip>(form, "openingTools");
+            var sidebar = Field<ToolStripButton>(form, "bSidebar");
+            var open = Field<ToolStripButton>(form, "bOpen");
+            using (var logo = new Bitmap(brand.Width, brand.Height))
+            using (var buttons = new Bitmap(opening.Width, opening.Height))
+            {
+                brand.DrawToBitmap(logo, brand.ClientRectangle);
+                opening.DrawToBitmap(buttons, opening.ClientRectangle);
+                int logoLeft = logo.Width, logoRight = -1, iconLeft = buttons.Width, iconRight = -1;
+                for (int y = 0; y < logo.Height; y++)
+                    for (int x = 0; x < logo.Width; x++)
+                    {
+                        var pixel = logo.GetPixel(x, y);
+                        if (pixel.B > pixel.R + 100 && pixel.B > pixel.G + 100)
+                        { logoLeft = Math.Min(logoLeft, x); logoRight = Math.Max(logoRight, x); }
+                    }
+                for (int y = sidebar.Bounds.Top; y < sidebar.Bounds.Bottom; y++)
+                    for (int x = sidebar.Bounds.Left; x < sidebar.Bounds.Right; x++)
+                    {
+                        var pixel = buttons.GetPixel(x, y);
+                        if (pixel.R < 100 && pixel.G < 115 && pixel.B < 135)
+                        { iconLeft = Math.Min(iconLeft, x); iconRight = Math.Max(iconRight, x); }
+                    }
+                double logoCenter = brand.PointToScreen(Point.Empty).X + (logoLeft + logoRight) / 2.0;
+                double iconCenter = opening.PointToScreen(Point.Empty).X + (iconLeft + iconRight) / 2.0;
+                Check(logoRight >= logoLeft && iconRight >= iconLeft && Math.Abs(logoCenter - iconCenter) <= 1,
+                    "sidebar glyph aligns vertically with the G artwork at width " + width + " (offset " + (iconCenter - logoCenter) + ")");
+            }
+            Check(open.Bounds.Left - sidebar.Bounds.Right == sidebar.Margin.Right + open.Margin.Left &&
+                open.Bounds.Top == sidebar.Bounds.Top && open.Placement == ToolStripItemPlacement.Main,
+                "Open keeps its spacing beside the aligned sidebar toggle at width " + width);
         }
 
         private static void CapturePanel(string name)

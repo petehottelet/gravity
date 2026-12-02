@@ -164,6 +164,7 @@ enum MacTests {
             try HomeTests.run { condition, name in try check(condition, name) }
             try SettingsTests.run { condition, name in try check(condition, name) }
             try FileCommandTests.run { condition, name in try check(condition, name) }
+            try PrintTests.run { condition, name in try check(condition, name) }
             print("All \(count) macOS checks passed.")
             return 0
         } catch {

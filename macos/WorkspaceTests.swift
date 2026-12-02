@@ -41,6 +41,7 @@ enum WorkspaceTests {
         }
         func button(_ id: String) throws -> WorkspaceButton { try view(id, as: WorkspaceButton.self) }
         let read = try button("read"), organize = try button("organize")
+        let pagesTab = try button("pages"), outlineTab = try button("outline")
         let grid = try view("organizer", as: PageCollectionView.self)
         let rail = try view("pageRail", as: PageCollectionView.self)
         let field = try view("pageNumber", as: NSTextField.self)
@@ -50,6 +51,10 @@ enum WorkspaceTests {
               let search = descendants(root).compactMap({ $0 as? NSSearchField }).first else { throw PDFError.invalid }
 
         try check(read.selected && !organize.selected && !pdfView.isHidden, "workspace starts in Read")
+        try check(pagesTab.selected && !outlineTab.selected && !rail.isHiddenOrHasHiddenAncestor && outline.isHiddenOrHasHiddenAncestor,
+                  "workspace starts with Pages selected and thumbnails visible")
+        try check(pagesTab.frame.maxX <= outlineTab.frame.minX,
+                  "Pages appears to the left of Outline")
         try check(state.stringValue.contains("Not saved yet"), "untitled document never reports Saved")
         try check(outline.numberOfRows == 3, "outline displays real PDF bookmarks")
         try check(rail.numberOfItems(inSection: 0) == 6 && grid.numberOfItems(inSection: 0) == 6,
@@ -59,6 +64,9 @@ enum WorkspaceTests {
             try check(control.image != nil && !(control.toolTip ?? "").isEmpty, "icon action has a native symbol and a name")
         }
 
+        outlineTab.performClick(nil)
+        try check(outlineTab.selected && !pagesTab.selected && !outline.isHiddenOrHasHiddenAncestor && rail.isHiddenOrHasHiddenAncestor,
+                  "Outline remains selectable after starting on Pages")
         outline.selectRowIndexes(IndexSet(integer: 1), byExtendingSelection: false)
         controller.outlineViewSelectionDidChange(Notification(name: NSOutlineView.selectionDidChangeNotification, object: outline))
         try check(pdfView.currentPage === document.model.pdf.page(at: 2), "bookmark selection navigates to its page")
@@ -236,8 +244,23 @@ enum WorkspaceTests {
         root.layoutSubtreeIfNeeded()
         let applicationMenus = try view("applicationMenus", as: WorkspaceMenus.self)
         try check(!applicationMenus.isHidden && read.isHiddenOrHasHiddenAncestor, "document menus expand in place of mode controls")
-        try check(applicationMenus.subviews.allSatisfy { applicationMenus.bounds.contains($0.frame) }, "document menu buttons fit the narrow window")
-        controller.toggleApplicationMenus(nil)
+        let lastMenu = try view("applicationMenuGravity", as: WorkspaceButton.self)
+        let hideMenus = try view("hideApplicationMenus", as: WorkspaceButton.self)
+        let brandMark = try view("brandMark", as: NSImageView.self)
+        let sidebarToggle = try button("sidebar")
+        for width in [CGFloat(1100), 560, 820, 1600, 1100] {
+            window.setContentSize(NSSize(width: width, height: 760))
+            root.layoutSubtreeIfNeeded()
+            let markFrame = brandMark.convert(brandMark.bounds, to: root)
+            let sidebarIcon = sidebarToggle.convert(sidebarToggle.contentFrames.image, to: root)
+            try check(abs(markFrame.midX - sidebarIcon.midX) < 0.5,
+                      "G artwork aligns vertically with the sidebar glyph at width \(Int(width))")
+            try check(applicationMenus.subviews.allSatisfy { applicationMenus.bounds.contains($0.frame) },
+                      "expanded document menus fit at width \(Int(width))")
+            try check(abs(hideMenus.frame.minX - lastMenu.frame.maxX - 8) < 0.5,
+                      "document menu toggle stays beside the last menu after resizing to width \(Int(width))")
+        }
+        hideMenus.performClick(nil)
         try check(applicationMenus.isHidden && !read.isHiddenOrHasHiddenAncestor, "closing document menus restores Read and Organize")
 
         // Optional local captures use only generated fixtures, never an opened user PDF.
@@ -259,9 +282,12 @@ enum WorkspaceTests {
                 try png.write(to: url)
                 captureWindow(window, to: url)
             }
-            controller.showOutline(nil)
+            controller.showPages(nil)
             controller.showRead(nil)
             try capture("reading")
+            controller.toggleApplicationMenus(nil)
+            try capture("menus")
+            controller.toggleApplicationMenus(nil)
             document.edit("Add Text") {
                 try document.model.setText(on: 3, text: "Added text\nReady to save", font: NSFont(name: "Helvetica", size: 18)!,
                                            bounds: NSRect(x: 54, y: 440, width: 260, height: 60))

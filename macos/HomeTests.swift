@@ -109,11 +109,17 @@ enum HomeTests {
             let menus = descendants(root).compactMap { $0 as? WorkspaceMenus }.first!
             try check(!menus.isHidden && toolbar.allSatisfy(\.isHidden), "Home menus expand in place of the command bar")
             try check(menus.subviews.allSatisfy { menus.bounds.contains($0.frame) }, "expanded Home menus fit at width \(Int(width))")
+            guard let lastMenu = menus.subviews.first(where: { $0.identifier?.rawValue == "applicationMenuGravity" }),
+                  let hideMenus = menus.subviews.first(where: { $0.identifier?.rawValue == "hideApplicationMenus" }) as? NSButton else {
+                throw PDFError.invalid
+            }
+            try check(abs(hideMenus.frame.minX - lastMenu.frame.maxX - 8) < 0.5,
+                      "Home menu toggle stays beside the last menu at width \(Int(width))")
             for case let button as WorkspaceButton in menus.subviews where button.imagePosition == .imageLeading {
                 try check(button.contentFrames.title.minX - button.contentFrames.image.maxX == 6,
                           "menu icon and label use the compact shared gap")
             }
-            recentHome.toggleApplicationMenus(nil)
+            hideMenus.performClick(nil)
             try check(menus.isHidden && toolbar.allSatisfy { !$0.isHidden }, "closing Home menus restores the command bar")
         }
         recentURLs = Array(repeating: first, count: 30)

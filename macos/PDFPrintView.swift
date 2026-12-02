@@ -41,6 +41,10 @@ final class PDFPrintView: NSView {
               let context = NSGraphicsContext.current?.cgContext else { return }
         let pageBounds = page.bounds(for: .cropBox).applying(page.transform(for: .cropBox))
         guard pageBounds.width > 0, pageBounds.height > 0 else { return }
+        if CommandLine.arguments.contains("--self-test"), let info = NSPrintOperation.current?.printInfo,
+           info.scalingFactor != 1 {
+            print("Print geometry: scale=\(info.scalingFactor), paper=\(info.paperSize), sheet=\(sheet), frame=\(frame), bounds=\(bounds), page=\(pageBounds), transform=\(context.ctm)")
+        }
         context.saveGState()
         defer { context.restoreGState() }
         context.clip(to: sheet)

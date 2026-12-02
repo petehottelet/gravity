@@ -6,31 +6,32 @@ import PDFKit
 final class PDFPrintView: NSView {
     private let document: PDFDocument
     private var pageIndex = 0
+    private var sheet: NSRect
 
     init(document: PDFDocument, paperSize: NSSize) {
         self.document = document
+        sheet = NSRect(origin: .zero, size: paperSize)
         super.init(frame: NSRect(origin: .zero, size: paperSize))
     }
 
     required init?(coder: NSCoder) { return nil }
 
     override func knowsPageRange(_ range: NSRangePointer) -> Bool {
+        if let info = NSPrintOperation.current?.printInfo {
+            let scale = info.scalingFactor > 0 ? info.scalingFactor : 1
+            sheet = NSRect(x: 0, y: 0, width: info.paperSize.width / scale, height: info.paperSize.height / scale)
+            // Set up the canvas before AppKit establishes the printing transform.
+            // Changing the frame in rectForPage would change that transform too.
+            setFrameSize(sheet.size)
+        }
         range.pointee = NSRange(location: 1, length: document.pageCount)
         return true
     }
 
     override func rectForPage(_ page: Int) -> NSRect {
-        guard page > 0, page <= document.pageCount,
-              let info = NSPrintOperation.current?.printInfo else { return .zero }
+        guard page > 0, page <= document.pageCount else { return .zero }
         pageIndex = page - 1
-        // AppKit applies the user's scale after pagination. Keep the canvas a
-        // physical sheet while allowing the PDF content to retain that scale.
-        let scale = info.scalingFactor > 0 ? info.scalingFactor : 1
-        let size = NSSize(width: info.paperSize.width / scale, height: info.paperSize.height / scale)
-        // AppKit has already scaled the view's bounds for printing. Resize the
-        // frame in physical points so that scale is not applied a second time.
-        setFrameSize(info.paperSize)
-        return NSRect(origin: .zero, size: size)
+        return sheet
     }
 
     override func locationOfPrintRect(_ rect: NSRect) -> NSPoint { .zero }
@@ -42,10 +43,10 @@ final class PDFPrintView: NSView {
         guard pageBounds.width > 0, pageBounds.height > 0 else { return }
         context.saveGState()
         defer { context.restoreGState() }
-        context.clip(to: bounds)
-        context.translateBy(x: bounds.midX, y: bounds.midY)
+        context.clip(to: sheet)
+        context.translateBy(x: sheet.midX, y: sheet.midY)
         // Match the sheet orientation without changing the PDF or shrinking it.
-        if (pageBounds.width > pageBounds.height) != (bounds.width > bounds.height) {
+        if (pageBounds.width > pageBounds.height) != (sheet.width > sheet.height) {
             context.rotate(by: .pi / 2)
         }
         context.translateBy(x: -pageBounds.midX, y: -pageBounds.midY)

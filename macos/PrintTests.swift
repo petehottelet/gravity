@@ -101,7 +101,7 @@ enum PrintTests {
                       "\(name) page \(index + 1): requested paper size is preserved")
             let mark = [measured.mark.width, measured.mark.height].sorted()
             try check(abs(mark[0] - 72 * scale) <= 1 && abs(mark[1] - fixture.markWidth * scale) <= 1,
-                      "\(name) page \(index + 1): measurement mark keeps the requested physical size")
+                      "\(name) page \(index + 1): measurement mark keeps the requested physical size (mark \(measured.mark), scale \(scale))")
             try check(abs(measured.mark.midX - measured.paper.width / 2) <= 1 &&
                       abs(measured.mark.midY - measured.paper.height / 2) <= 1,
                       "\(name) page \(index + 1): content is centered on the physical sheet (mark \(measured.mark), paper \(measured.paper), margins \(operation.printInfo.leftMargin),\(operation.printInfo.rightMargin),\(operation.printInfo.topMargin),\(operation.printInfo.bottomMargin))")

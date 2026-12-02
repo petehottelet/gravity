@@ -8,6 +8,7 @@ enum PrintTests {
         var rotation = 0
         var cropBox: CGRect?
         var markWidth: CGFloat = 144
+        var annotationOnly = false
     }
 
     private static let paper = NSSize(width: 612, height: 792)
@@ -25,7 +26,8 @@ enum PrintTests {
             Fixture(name: "landscape", size: CGSize(width: 792, height: 612), markWidth: 132),
             Fixture(name: "rotated page", size: paper, rotation: 90, markWidth: 156),
             Fixture(name: "offset crop box", size: CGSize(width: 800, height: 1000),
-                    cropBox: CGRect(x: 60, y: 140, width: 360, height: 480), markWidth: 180)
+                    cropBox: CGRect(x: 60, y: 140, width: 360, height: 480), markWidth: 180),
+            Fixture(name: "printable annotation", size: paper, annotationOnly: true)
         ]
         for (index, fixture) in fixtures.enumerated() {
             try printAndMeasure([fixture], expected: [fixture], name: fixture.name,
@@ -137,13 +139,24 @@ enum PrintTests {
             context.beginPDFPage(nil)
             let visible = fixture.cropBox ?? media
             context.setFillColor(gray: 0, alpha: 1)
-            context.fill(CGRect(x: visible.midX - fixture.markWidth / 2, y: visible.midY - 36,
-                                width: fixture.markWidth, height: 72))
+            let mark = CGRect(x: visible.midX - fixture.markWidth / 2, y: visible.midY - 36,
+                              width: fixture.markWidth, height: 72)
+            if !fixture.annotationOnly { context.fill(mark) }
             context.endPDFPage()
             context.closePDF()
             guard let source = PDFDocument(data: data as Data), let page = source.page(at: 0) else { throw PDFError.invalid }
             if let cropBox = fixture.cropBox { page.setBounds(cropBox, for: .cropBox) }
             page.rotation = fixture.rotation
+            if fixture.annotationOnly {
+                let annotation = PDFAnnotation(bounds: mark, forType: .square, withProperties: nil)
+                annotation.interiorColor = .black
+                annotation.color = .clear
+                let border = PDFBorder()
+                border.lineWidth = 0
+                annotation.border = border
+                annotation.shouldPrint = true
+                page.addAnnotation(annotation)
+            }
             document.insert(page, at: document.pageCount)
         }
         guard var data = document.dataRepresentation() else { throw PDFError.write }

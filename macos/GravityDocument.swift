@@ -106,7 +106,6 @@ final class GravityDocument: NSDocument {
         jobInfo.isVerticallyCentered = true
         jobInfo.horizontalPagination = .clip
         jobInfo.verticalPagination = .clip
-        guard let operation = model.pdf.printOperation(for: jobInfo, scalingMode: .pageScaleNone, autoRotate: true) else { throw PDFError.write }
-        return operation
+        return NSPrintOperation(view: PDFPrintView(document: model.pdf, paperSize: jobInfo.paperSize), printInfo: jobInfo)
     }
 }

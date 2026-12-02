@@ -38,6 +38,27 @@ Read PDFs, fill existing form fields, and rearrange, combine, cut, copy and past
   <p><img src="docs/readme-menus-framed.png" alt="Windows application menus with the three-dot toggle directly after Help and Pages selected in the sidebar" width="1200"></p>
 </details>
 
+<details>
+  <summary>Native macOS screenshots</summary>
+  <p>Gravity for macOS displaying a generated Field notes document.</p>
+  <p><a href="docs/readme-mac-reading-framed.png"><img src="docs/readme-mac-reading-framed.png" alt="Native macOS reader with Pages selected on the left" width="1200"></a></p>
+  <table>
+    <tr>
+      <td width="50%"><img src="docs/readme-mac-home-framed.png" alt="macOS Home with Open PDF and Combine PDFs" width="600"><br><strong>Home</strong></td>
+      <td width="50%"><img src="docs/readme-mac-organizing-framed.png" alt="macOS page organizer with two selected pages" width="600"><br><strong>Organize pages</strong></td>
+    </tr>
+    <tr>
+      <td><img src="docs/readme-mac-text-editor-framed.png" alt="Native Add Text sheet with font, size, and position controls" width="600"><br><strong>Add text</strong></td>
+      <td><img src="docs/readme-mac-organizing-narrow-framed.png" alt="macOS organizer with controls arranged for a narrow window" width="600"><br><strong>Narrow window</strong></td>
+    </tr>
+    <tr>
+      <td><img src="docs/readme-mac-menus-framed.png" alt="Expanded document menus with the ellipsis beside the Gravity menu" width="600"><br><strong>Document menus</strong></td>
+      <td><img src="docs/readme-mac-home-menus-framed.png" alt="Expanded Home menus with the ellipsis beside the Gravity menu" width="600"><br><strong>Home menus</strong></td>
+    </tr>
+  </table>
+  <p><img src="docs/readme-mac-pages-framed.png" alt="Page thumbnails beside the macOS document reader" width="1200"></p>
+</details>
+
 ## Features
 
 The following reading and page-organizing controls describe the Windows app. macOS coverage is listed below.

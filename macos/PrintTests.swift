@@ -91,6 +91,7 @@ enum PrintTests {
                           userInfo: [NSLocalizedDescriptionKey: "\(name): print output must target its temporary PDF"])
         }
         try check(operation.run(), "\(name): printing to PDF completes")
+        try check(operation.printInfo.scalingFactor == scale, "\(name): printing preserves the requested panel scale")
         guard let output = PDFDocument(url: url) else { throw PDFError.invalid }
         try check(output.pageCount == expected.count, "\(name): printed page count matches the requested range")
         for (index, fixture) in expected.enumerated() {

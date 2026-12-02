@@ -27,7 +27,9 @@ final class PDFPrintView: NSView {
         // physical sheet while allowing the PDF content to retain that scale.
         let scale = info.scalingFactor > 0 ? info.scalingFactor : 1
         let size = NSSize(width: info.paperSize.width / scale, height: info.paperSize.height / scale)
-        setFrameSize(size)
+        // AppKit has already scaled the view's bounds for printing. Resize the
+        // frame in physical points so that scale is not applied a second time.
+        setFrameSize(info.paperSize)
         return NSRect(origin: .zero, size: size)
     }
 

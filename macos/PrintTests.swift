@@ -40,6 +40,8 @@ enum PrintTests {
                             settings: [.allPages: false, .firstPage: 2, .lastPage: 3], check: check)
         try printAndMeasure([fixtures[0]], expected: [fixtures[0]], name: "explicit half scale",
                             url: folder.appendingPathComponent("scaled.pdf"), scale: 0.5, check: check)
+        try printAndMeasure([fixtures[0]], expected: [fixtures[0]], name: "explicit enlarged scale",
+                            url: folder.appendingPathComponent("enlarged.pdf"), scale: 1.5, check: check)
     }
 
     private static func printAndMeasure(_ fixtures: [Fixture], expected: [Fixture], name: String, url: URL,

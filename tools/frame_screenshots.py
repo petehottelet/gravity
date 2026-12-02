@@ -5,7 +5,6 @@ from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-
 ROOT = Path(__file__).resolve().parent.parent
 PADDING = 80
 RADIUS = 12

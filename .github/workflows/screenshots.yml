@@ -16,6 +16,7 @@ jobs:
       - name: Build, test, and capture generated sample documents
         run: bash build-macos.sh --snapshots
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: macos-screenshots
           path: |

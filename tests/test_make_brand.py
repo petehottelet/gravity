@@ -15,6 +15,29 @@ from tools import make_brand
 
 
 class IconGenerationTests(unittest.TestCase):
+    def assert_rounded_tile(self, image):
+        alpha = image.getchannel("A")
+        size = image.width
+        # The curve must remain visible even at small Windows shell sizes.
+        inset = size // 8
+        for x in (0, size - 1):
+            for y in (0, size - 1):
+                self.assertEqual(alpha.getpixel((x, y)), 0)
+        for edge in (0, size - 1):
+            for offset in (inset, size - 1 - inset):
+                self.assertLessEqual(alpha.getpixel((offset, edge)), 128)
+                self.assertLessEqual(alpha.getpixel((edge, offset)), 128)
+            self.assertEqual(alpha.getpixel((size // 2, edge)), 255)
+            self.assertEqual(alpha.getpixel((edge, size // 2)), 255)
+
+    def test_bundled_app_icons_have_visible_rounded_corners(self):
+        with Image.open(make_brand.ROOT / "src" / "Gravity.ico") as icon:
+            for size in make_brand.ICON_SIZES:
+                with self.subTest(size=size):
+                    self.assert_rounded_tile(icon.ico.getimage((size, size)))
+        with Image.open(make_brand.ROOT / "assets" / "gravity-icon-1024.png") as image:
+            self.assert_rounded_tile(image)
+
     def test_icons_build_without_wordmark_font_and_preserve_logos(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -43,10 +66,16 @@ class IconGenerationTests(unittest.TestCase):
                 with Image.open(root / "src" / icon) as image:
                     self.assertEqual(image.format, "ICO")
                     self.assertEqual(image.ico.sizes(), {(s, s) for s in make_brand.ICON_SIZES})
+                    if icon == "Gravity.ico":
+                        for size in make_brand.ICON_SIZES:
+                            with self.subTest(generated_size=size):
+                                self.assert_rounded_tile(image.ico.getimage((size, size)))
             for name, size in (("gravity-icon-1024.png", 1024), ("gravity-pdf-512.png", 512)):
                 with Image.open(root / "assets" / name) as image:
                     self.assertEqual(image.size, (size, size))
                     self.assertIsNotNone(image.getbbox())
+                    if name == "gravity-icon-1024.png":
+                        self.assert_rounded_tile(image)
 
 
 if __name__ == "__main__":

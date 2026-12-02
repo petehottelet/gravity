@@ -33,7 +33,7 @@ PAGE = (0xE6, 0xE9, 0xED)
 PAGE_FOLD = (0xC9, 0xCF, 0xD6)
 
 ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
-TILE_RADIUS = 0.20       # corner radius as a fraction of the tile
+TILE_RADIUS = 0.28       # keep rounded corners visible at small Windows shell sizes
 GLYPH_FILL = 0.78        # glyph width as a fraction of the tile (matches the source art)
 GLYPH_DROP = 0.017       # the source art sits the G slightly below center
 STROKE_FRACTION = 0.047  # stroke width of the G relative to its own width

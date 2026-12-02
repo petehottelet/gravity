@@ -100,7 +100,7 @@ enum PrintTests {
                       "\(name) page \(index + 1): measurement mark keeps the requested physical size")
             try check(abs(measured.mark.midX - measured.paper.width / 2) <= 1 &&
                       abs(measured.mark.midY - measured.paper.height / 2) <= 1,
-                      "\(name) page \(index + 1): content is centered on the physical sheet")
+                      "\(name) page \(index + 1): content is centered on the physical sheet (mark \(measured.mark), paper \(measured.paper), margins \(operation.printInfo.leftMargin),\(operation.printInfo.rightMargin),\(operation.printInfo.topMargin),\(operation.printInfo.bottomMargin))")
         }
 
         let after = try document.data(ofType: "com.adobe.pdf")

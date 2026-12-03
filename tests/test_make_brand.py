@@ -15,6 +15,16 @@ from tools import make_brand
 
 
 class IconGenerationTests(unittest.TestCase):
+    def test_bundled_shell_icons_include_native_scaled_frames(self):
+        # 48px Explorer icons at 125%, 150%, 200%, and 400%; 32px at 250%.
+        required = (60, 72, 80, 96, 192)
+        for name in ("Gravity.ico", "GravityPdf.ico"):
+            with Image.open(make_brand.ROOT / "src" / name) as icon:
+                for size in required:
+                    with self.subTest(icon=name, size=size):
+                        self.assertIn((size, size), icon.ico.sizes())
+                        self.assertEqual(icon.ico.getimage((size, size)).size, (size, size))
+
     def assert_rounded_tile(self, image):
         alpha = image.getchannel("A")
         size = image.width

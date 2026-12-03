@@ -65,11 +65,11 @@ namespace Gravity.Tests
                     }
                     Check(FileAssociations.Extensions.Skip(1).All(ImageImport.Supports), "only supported image formats are registered");
                     using (var key = root.OpenSubKey(@"Software\Classes\Gravity.Image\DefaultIcon"))
-                        Check(((string)key.GetValue("")).Contains("Gravity-FF8800.ico"), "image associations use an app icon rather than a PDF label");
+                        Check(((string)key.GetValue("")).Contains("Gravity-FF8800-"), "image associations use an app icon rather than a PDF label");
                     ShellIcons.Update("#2266AA", icons, root, Path.Combine(folder, "absent.lnk"));
                     using (var key = root.OpenSubKey(@"Software\Classes\Gravity.Image\DefaultIcon"))
-                        Check(((string)key.GetValue("")).Contains("Gravity-2266AA.ico"), "changing colors refreshes image association icons too");
-                    string pdfIcon = Path.Combine(icons, "GravityPdf-2266AA.ico");
+                        Check(((string)key.GetValue("")).Contains("Gravity-2266AA-"), "changing colors refreshes image association icons too");
+                    string pdfIcon = Directory.GetFiles(icons, "GravityPdf-2266AA-*.ico").Single();
                     using (var locked = new FileStream(pdfIcon, FileMode.Open, FileAccess.Read, FileShare.Read))
                         ShellIcons.Update("#2266AA", icons, root, Path.Combine(folder, "absent.lnk"));
                     Check(File.Exists(pdfIcon), "reapplying unchanged icons works while Explorer holds a read handle");

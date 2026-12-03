@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using Microsoft.Win32;
 
 namespace Gravity
@@ -47,18 +48,20 @@ namespace Gravity
         {
             Directory.CreateDirectory(folder);
             string suffix = IconColor.Normalize(hex).Substring(1);
-            appIcon = Path.Combine(folder, "Gravity-" + suffix + ".ico");
-            pdfIcon = Path.Combine(folder, "GravityPdf-" + suffix + ".ico");
-            // A distinct path for each color invalidates Explorer's icon cache without restarting it.
-            WriteIcon(appIcon, false, hex);
-            WriteIcon(pdfIcon, true, hex);
+            appIcon = WriteIcon(folder, "Gravity-" + suffix, IconColor.IconBytes(false, hex));
+            pdfIcon = WriteIcon(folder, "GravityPdf-" + suffix, IconColor.IconBytes(true, hex));
         }
 
-        private static void WriteIcon(string path, bool document, string hex)
+        internal static string WriteIcon(string folder, string name, byte[] bytes)
         {
-            var bytes = IconColor.IconBytes(document, hex);
-            if (File.Exists(path) && File.ReadAllBytes(path).SequenceEqual(bytes)) return;
+            // Explorer caches by path. Artwork upgrades need a new path even when the color is unchanged.
+            string fingerprint;
+            using (var hash = SHA256.Create())
+                fingerprint = BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-", "").Substring(0, 16);
+            string path = Path.Combine(folder, name + "-" + fingerprint + ".ico");
+            if (File.Exists(path) && File.ReadAllBytes(path).SequenceEqual(bytes)) return path;
             AtomicFile.Write(path, stream => stream.Write(bytes, 0, bytes.Length));
+            return path;
         }
 
         private static string Quote(string path) { return "\"" + path + "\",0"; }

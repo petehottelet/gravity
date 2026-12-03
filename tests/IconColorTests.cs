@@ -12,6 +12,13 @@ namespace Gravity.Tests
 {
     internal static class IconColorTests
     {
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        private static extern int SHDefExtractIcon(string path, int index, uint flags, out IntPtr large, out IntPtr small, uint size);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr LoadImage(IntPtr instance, string path, uint type, int width, int height, uint flags);
+        [DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr icon);
+
         private static void Check(bool ok, string message) { SelfTest.Check(ok, message); }
 
         internal static void Run(string folder)
@@ -51,8 +58,9 @@ namespace Gravity.Tests
                 foreach (var hex in new[] { "#E63946", "#000000", "#FFFFFF", "#00FF00" })
                 {
                     var tinted = IconColor.IconBytes(document, hex);
-                    Check(BitConverter.ToUInt16(tinted, 4) == 9, "retains all nine icon sizes");
-                    for (int frame = 0; frame < 9; frame++)
+                    int count = BitConverter.ToUInt16(original, 4);
+                    Check(BitConverter.ToUInt16(tinted, 4) == count, "retains every embedded icon size");
+                    for (int frame = 0; frame < count; frame++)
                     {
                         using (var before = ReadFrame(original, frame))
                         using (var after = ReadFrame(tinted, frame))
@@ -74,7 +82,11 @@ namespace Gravity.Tests
                         }
                     }
                 }
+                CheckShellFrames(original, Path.Combine(folder, document ? "pdf-shell.ico" : "app-shell.ico"));
+                CheckShellFrames(IconColor.IconBytes(document, "#E63946"),
+                    Path.Combine(folder, document ? "pdf-tinted-shell.ico" : "app-tinted-shell.ico"));
             }
+            CheckArtworkCache(folder);
             using (var image = IconColor.Tint(Brand.Lockup, IconColor.Parse("#E63946")))
                 Check(image.GetPixel(200, 40) == ((Bitmap)Brand.Lockup).GetPixel(200, 40), "wordmark lettering remains unchanged");
 
@@ -95,11 +107,15 @@ namespace Gravity.Tests
                         link.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, link, null);
                     });
                     using (var key = root.CreateSubKey(@"Software\Classes\Gravity.PDF\shell\open\command")) key.SetValue("", command);
+                    string legacy = Path.Combine(icons, "GravityPdf-E63946.ico");
+                    using (var key = root.CreateSubKey(@"Software\Classes\Gravity.PDF\DefaultIcon")) key.SetValue("", "\"" + legacy + "\",0");
                     using (var key = root.CreateSubKey(@"Software\Gravity\Capabilities")) key.SetValue("ApplicationName", "Gravity");
                     using (var key = root.CreateSubKey(@"Software\Classes\Applications\Gravity.exe")) key.SetValue("FriendlyAppName", "Gravity");
                     using (var key = root.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pdf\UserChoice")) key.SetValue("ProgId", "Other.PDF");
                     ShellIcons.Update("#E63946", icons, root, shortcut);
-                    string app = Path.Combine(icons, "Gravity-E63946.ico"), pdf = Path.Combine(icons, "GravityPdf-E63946.ico");
+                    string app = Directory.GetFiles(icons, "Gravity-E63946-*.ico").Single();
+                    string pdf = Directory.GetFiles(icons, "GravityPdf-E63946-*.ico").Single();
+                    Check(pdf != legacy, "refresh migrates the unchanged color away from the legacy cached path");
                     Check(File.ReadAllBytes(app).SequenceEqual(IconColor.IconBytes(false, "#E63946")) &&
                         File.ReadAllBytes(pdf).SequenceEqual(IconColor.IconBytes(true, "#E63946")), "writes matching app and PDF icons");
                     using (var key = root.OpenSubKey(@"Software\Classes\Gravity.PDF\DefaultIcon"))
@@ -118,17 +134,93 @@ namespace Gravity.Tests
                             "Start menu shortcut changes icon and preserves its target");
                     });
                     ShellIcons.Update(IconColor.DefaultHex, icons, root, Path.Combine(folder, "missing.lnk"));
-                    Check(File.Exists(Path.Combine(icons, "GravityPdf-0B57D0.ico")), "reset and installer refresh restore the default document icon");
+                    string defaultPdf = Directory.GetFiles(icons, "GravityPdf-0B57D0-*.ico").Single();
+                    Check(File.ReadAllBytes(defaultPdf).SequenceEqual(IconColor.IconBytes(true, IconColor.DefaultHex)),
+                        "reset and installer refresh restore the default document icon");
                     string blockedFolder = Path.Combine(folder, "blocked-icons");
                     File.WriteAllText(blockedFolder, "not a directory");
                     bool failed = false;
                     try { ShellIcons.Update("#FFFFFF", blockedFolder, root, shortcut); }
                     catch (IOException) { failed = true; }
                     using (var key = root.OpenSubKey(@"Software\Classes\Gravity.PDF\DefaultIcon"))
-                        Check(failed && ((string)key.GetValue("")).Contains("GravityPdf-0B57D0.ico"), "failed icon writes leave the registered icon intact");
+                        Check(failed && (string)key.GetValue("") == "\"" + defaultPdf + "\",0", "failed icon writes leave the registered icon intact");
                 }
             }
             finally { Registry.CurrentUser.DeleteSubKeyTree(registryPath, false); }
+        }
+
+        private static void CheckArtworkCache(string folder)
+        {
+            string cache = Path.Combine(folder, "artwork-cache");
+            Directory.CreateDirectory(cache);
+            var before = IconColor.IconBytes(true, IconColor.DefaultHex);
+            var after = (byte[])before.Clone();
+            // Simulate revised artwork with the same color and filename prefix.
+            int pixel = BitConverter.ToInt32(after, 18) + 40;
+            after[pixel] ^= 1;
+            string oldPath = ShellIcons.WriteIcon(cache, "GravityPdf-0B57D0", before);
+            string newPath = ShellIcons.WriteIcon(cache, "GravityPdf-0B57D0", after);
+            Check(oldPath != newPath && File.ReadAllBytes(oldPath).SequenceEqual(before) &&
+                File.ReadAllBytes(newPath).SequenceEqual(after), "artwork updates get a fresh cache path without overwriting the previous icon");
+            DateTime stamp = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            File.SetLastWriteTimeUtc(newPath, stamp);
+            Check(ShellIcons.WriteIcon(cache, "GravityPdf-0B57D0", after) == newPath && File.GetLastWriteTimeUtc(newPath) == stamp,
+                "unchanged artwork reuses the cache without rewriting it");
+            File.WriteAllBytes(newPath, new byte[0]);
+            Check(ShellIcons.WriteIcon(cache, "GravityPdf-0B57D0", after) == newPath && File.ReadAllBytes(newPath).SequenceEqual(after),
+                "damaged cached artwork is restored");
+        }
+
+        private static void CheckShellFrames(byte[] bytes, string path)
+        {
+            File.WriteAllBytes(path, bytes);
+            foreach (int size in new[] { 60, 72, 80, 96, 192, 256 })
+            {
+                int frame = -1;
+                for (int i = 0; i < BitConverter.ToUInt16(bytes, 4); i++)
+                    if ((bytes[6 + i * 16] == 0 ? 256 : bytes[6 + i * 16]) == size) frame = i;
+                Check(frame >= 0, "shell artwork includes a native " + size + "px frame");
+                if (frame < 0) continue;
+                IntPtr large, small;
+                int status = SHDefExtractIcon(path, 0, 0, out large, out small, (uint)size);
+                try
+                {
+                    Check(status == 0 && large != IntPtr.Zero, "Windows extracts the " + size + "px icon");
+                    if (status != 0 || large == IntPtr.Zero) continue;
+                    using (var icon = Icon.FromHandle(large))
+                        Check(icon.Size == new Size(size, size), "shell extraction returns the requested " + size + "px dimensions");
+                }
+                finally
+                {
+                    if (large != IntPtr.Zero) DestroyIcon(large);
+                    if (small != IntPtr.Zero) DestroyIcon(small);
+                }
+                // Shell extraction may resample a larger frame. LoadImage selects the exact native frame.
+                IntPtr loaded = LoadImage(IntPtr.Zero, path, 1, size, size, 0x10);
+                try
+                {
+                    Check(loaded != IntPtr.Zero, "Windows loads the native " + size + "px frame");
+                    if (loaded == IntPtr.Zero) continue;
+                    using (var expected = ReadFrame(bytes, frame))
+                    using (var icon = Icon.FromHandle(loaded))
+                    using (var actual = icon.ToBitmap())
+                    {
+                        bool matches = actual.Size == expected.Size;
+                        if (matches)
+                            for (int y = 0; y < size; y++)
+                                for (int x = 0; x < size; x++)
+                                {
+                                    Color pixel = expected.GetPixel(x, y);
+                                    if (pixel.A == 255) matches &= pixel.ToArgb() == actual.GetPixel(x, y).ToArgb();
+                                }
+                        Check(matches, "Windows uses the native " + size + "px artwork without scaling a smaller frame");
+                    }
+                }
+                finally
+                {
+                    if (loaded != IntPtr.Zero) DestroyIcon(loaded);
+                }
+            }
         }
 
         private static void WithShortcut(string path, Action<object> action)

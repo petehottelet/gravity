@@ -53,7 +53,7 @@ namespace Gravity
             };
         }
 
-        private void BuildLucideShell()
+        private void BuildDocumentShell()
         {
             SuspendLayout(); content.SuspendLayout(); sidebar.SuspendLayout();
             sidebar.BackColor = Theme.Chrome;
@@ -136,7 +136,7 @@ namespace Gravity
             }
             menu.Items.Add(bExpandedMenu);
             commandBar.Controls.Add(menu);
-            commandBar.Resize += delegate { LayoutLucideShell(); };
+            commandBar.Resize += delegate { LayoutDocumentShell(); };
 
             contextTools = ShellTools(57); contextTools.Dock = DockStyle.Top;
             contextTools.Padding = new Padding(S(20), S(6), S(20), S(6));
@@ -202,10 +202,10 @@ namespace Gravity
             Controls.Add(commandBar); Controls.Add(shellHeader);
             Controls.SetChildIndex(content, 0); Controls.SetChildIndex(commandBar, 1); Controls.SetChildIndex(tabStrip, 2); Controls.SetChildIndex(shellHeader, 3);
             menu.Visible = false; menu.ForeColor = Theme.Text;
-            sidebar.ResumeLayout(true); content.ResumeLayout(true); ResumeLayout(true); LayoutLucideShell();
+            sidebar.ResumeLayout(true); content.ResumeLayout(true); ResumeLayout(true); LayoutDocumentShell();
         }
 
-        private void LayoutLucideShell()
+        private void LayoutDocumentShell()
         {
             if (commandBar == null || shellLayout) return;
             shellLayout = true;
@@ -234,7 +234,7 @@ namespace Gravity
             {
                 menuExpanded = expanded;
                 UpdateApplicationMenus(active != null);
-                LayoutLucideShell();
+                LayoutDocumentShell();
             }, animate && !fullscreen && CommandBar.AnimationsEnabled,
                 expanded ? 250 : 180);
             if (returnFocus) shellHeader.BrandAction.Focus();
@@ -260,7 +260,7 @@ namespace Gravity
             if (pages) organizer.Focus(); else toc.Focus();
         }
 
-        private void UpdateLucideShell(bool has, bool organizing, int count, int selectedCount)
+        private void UpdateDocumentShell(bool has, bool organizing, int count, int selectedCount)
         {
             if (shellHeader == null) return;
             shellHeader.Visible = commandBar.Visible = !fullscreen;
@@ -298,7 +298,7 @@ namespace Gravity
             bEarlier.Visible = bLater.Visible = moveDivider.Visible = has && organizing && width >= S(650);
             contextMore.Visible = has && organizing && width < S(800);
             LayoutContextActions(organizing && width < S(700));
-            LayoutLucideShell();
+            LayoutDocumentShell();
             SyncOutlinePosition(organizing ? organizer.FocusIndex : view.CurrentPage);
             int section = outlineLocations.FindIndex(location => location.Value == toc.SelectedNode);
             navigationPosition.Text = section >= 0 ? "Section " + (section + 1) + " of " + outlineLocations.Count : "Page " + (count > 0 ? view.CurrentPage + 1 : 0) + " of " + count;

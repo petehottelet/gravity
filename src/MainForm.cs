@@ -200,7 +200,7 @@ namespace Gravity
             Controls.Add(tabStrip);
             Controls.Add(menu);
             MainMenuStrip = menu;
-            BuildLucideShell();
+            BuildDocumentShell();
             ResumeLayout(true);
 
             // events
@@ -2063,7 +2063,7 @@ namespace Gravity
                 miCopy.Text = pageTargets ? "&Copy Pages" : "&Copy Current Page";
                 miDelete.Text = pageTargets ? "&Delete Pages" : "&Delete Current Page";
                 miPaste.Text = pageTargets ? "&Paste Pages After Selection" : "&Paste Pages After Current Page";
-                UpdateLucideShell(has, org, n, selCount);
+                UpdateDocumentShell(has, org, n, selCount);
             }
             finally
             {

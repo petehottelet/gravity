@@ -56,7 +56,7 @@ namespace Gravity
             var result = new GraphicsPath();
             using (var stream = typeof(LucideIcons).Assembly.GetManifestResourceStream("Lucide." + name + ".svg"))
             {
-                if (stream == null) throw new InvalidOperationException("Missing Lucide icon: " + name);
+                if (stream == null) throw new InvalidOperationException("Missing icon: " + name);
                 var xml = new XmlDocument { XmlResolver = null };
                 using (var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }))
                     xml.Load(reader);
@@ -87,7 +87,7 @@ namespace Gravity
                             result.AddLines(points);
                             if (element.LocalName == "polygon") result.CloseFigure();
                             break;
-                        default: throw new InvalidDataException("Unsupported Lucide shape: " + element.LocalName);
+                        default: throw new InvalidDataException("Unsupported icon shape: " + element.LocalName);
                     }
                 }
             }
@@ -102,10 +102,10 @@ namespace Gravity
             public bool End { get { return At >= input.Count; } }
             public bool Command { get { return !End && char.IsLetter(input[At][0]); } }
             public char ReadCommand() { return input[At++][0]; }
-            public float Read() { if (End || Command) throw new InvalidDataException("Incomplete Lucide path."); return float.Parse(input[At++], Inv); }
+            public float Read() { if (End || Command) throw new InvalidDataException("Incomplete icon path."); return float.Parse(input[At++], Inv); }
             public bool Flag()
             {
-                if (End || (input[At][0] != '0' && input[At][0] != '1')) throw new InvalidDataException("Invalid Lucide arc flag.");
+                if (End || (input[At][0] != '0' && input[At][0] != '1')) throw new InvalidDataException("Invalid icon arc flag.");
                 bool value = input[At][0] == '1';
                 // SVG permits adjacent single-digit flags and coordinates, such as 0022.
                 if (input[At].Length == 1) At++; else input[At] = input[At].Substring(1);
@@ -152,7 +152,7 @@ namespace Gravity
                         bool large = reader.Flag(), sweep = reader.Flag(); end = reader.Point(current, relative);
                         Arc(path, current, end, rx, ry, angle, large, sweep); current = end; break;
                     case 'Z': path.CloseFigure(); current = start; command = ' '; break;
-                    default: throw new InvalidDataException("Unsupported Lucide path command.");
+                    default: throw new InvalidDataException("Unsupported icon path command.");
                 }
                 previous = op;
             }
@@ -218,7 +218,7 @@ namespace Gravity
                 case 0xE76C: return "chevron-left";
                 case 0xE8A5: return "panel-left";
                 case 0xE8BB: return "x";
-                default: throw new InvalidOperationException("No Lucide mapping for this icon.");
+                default: throw new InvalidOperationException("No mapping for this icon.");
             }
         }
     }

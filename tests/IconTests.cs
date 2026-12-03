@@ -1,3 +1,4 @@
+using System;
 using System.Drawing;
 using System.Linq;
 
@@ -7,6 +8,12 @@ namespace Gravity.Tests
     {
         internal static void Run()
         {
+            using (var bitmap = new Bitmap(20, 20))
+            using (var graphics = Graphics.FromImage(bitmap))
+                CheckIconError(delegate { LucideIcons.Draw(graphics, "missing-test-icon", new Rectangle(0, 0, 20, 20), Color.Black); },
+                    "Missing icon: missing-test-icon");
+            CheckIconError(delegate { LucideIcons.FromGlyph("\uE000", false); }, "No mapping for this icon.");
+
             var resources = typeof(LucideIcons).Assembly.GetManifestResourceNames()
                 .Where(n => n.StartsWith("Lucide.") && n.EndsWith(".svg")).ToArray();
             SelfTest.Check(resources.Length == 38, "all Lucide assets are embedded for offline rendering");
@@ -30,6 +37,14 @@ namespace Gravity.Tests
                     for (int x = 0; x < 40; x++) if (left.GetPixel(x, y) != right.GetPixel(x, y)) difference++;
                 SelfTest.Check(difference > 100, "rotation actions have distinct directional icons");
             }
+        }
+
+        private static void CheckIconError(Action action, string expected)
+        {
+            string message = null;
+            try { action(); }
+            catch (InvalidOperationException error) { message = error.Message; }
+            SelfTest.Check(message == expected, "icon error dialog describes the failure: " + expected);
         }
     }
 }

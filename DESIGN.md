@@ -1,6 +1,6 @@
 ---
 name: Gravity for Windows
-description: The approved document-first Lucide interface, implemented for native Windows PDF reading and organization.
+description: The approved document-first Gravity interface, implemented for native Windows PDF reading and organization.
 colors:
   ink: '#222831'
   muted: '#414b57'
@@ -164,7 +164,7 @@ components:
 
 **Creative North Star: "Document-first clarity"**
 
-The approved interface uses quiet chrome, a centered document identity, and white paper on a cool canvas. The real G artwork anchors the header, with flat window controls integrated at the right. Equal Read and Organize controls keep the task visible; hierarchy, spacing, restrained blue selection, and Lucide line icons make the document the focus.
+The approved interface uses quiet chrome, a centered document identity, and white paper on a cool canvas. The real G artwork anchors the header, with flat window controls integrated at the right. Equal Read and Organize controls keep the task visible; hierarchy, spacing, restrained blue selection, and line icons make the document the focus.
 
 Native color definitions live in `src/Canvas.cs`, with tab hover in `src/TabStrip.cs` and caption states in `src/WindowChrome.cs`. The visual authority is the selected `docs/ui-draft/draft.html` and `docs/ui-draft/draft.css`, together with the approved reference image. Windows implementation choices preserve that composition and its visual distinctions while retaining real PDF operations, native keyboard and text-editing behavior, document tabs, menus, and DPI scaling. An implementation difference is not a new visual rule. Sample filenames, chapter titles, and document typography are never copied into real document metadata.
 
@@ -231,7 +231,7 @@ The header is 55px high. Its left identity uses the actual G artwork at 23px, in
 
 The main command bar is 60px high, with opening controls left, the 238 × 44px mode track centered, and Find, Undo, Print, and Save right. Its bottom rule spans the entire bar. The task-control row is 57px high with a full-width bottom rule; document status is 31px high. The application header also owns the window controls; there is no separate legacy title strip above it.
 
-The clickable Gravity logo and the ellipsis beside Open toggle this command row between its primary controls and six labeled application menus: File, Edit, View, Go, Pages, and Help. The menus use matching 20px Lucide icons and 44px rounded targets, with an ellipsis after Help to close them. They replace the row's controls without adding a menu strip above Open or shifting the document. Their widths tighten to keep all six labels visible at the minimum window width. Opening fades the existing row out, then brings the menu row up by 4px while fading in over a total of 250ms; closing uses 180ms. The divider remains stationary. Windows reduced-motion preferences and keyboard menu access use an immediate swap. Repeated toggles continue from the currently displayed frame; resizing finishes the transition immediately.
+The clickable Gravity logo and the ellipsis beside Open toggle this command row between its primary controls and six labeled application menus: File, Edit, View, Go, Pages, and Help. The menus use matching 20px icons and 44px rounded targets, with an ellipsis after Help to close them. They replace the row's controls without adding a menu strip above Open or shifting the document. Their widths tighten to keep all six labels visible at the minimum window width. Opening fades the existing row out, then brings the menu row up by 4px while fading in over a total of 250ms; closing uses 180ms. The divider remains stationary. Windows reduced-motion preferences and keyboard menu access use an immediate swap. Repeated toggles continue from the currently displayed frame; resizing finishes the transition immediately.
 
 The sidebar defaults to 236px. Outline/Pages occupies a 58px row; a 42px metadata row pairs the filename without its extension with the page count. Outline rows are 36px high, with page numbers in a 16px column and 14px indentation per tree level. A 44px footer, separated by a top rule, combines a book icon with real section or page position. Pages uses this same sidebar without extra editing toolbars.
 
@@ -260,7 +260,7 @@ The native paper renderer builds a soft falloff from overlapping low-alpha shape
 
 The page-number field and sidebar tabs use gently rounded corners from the field radius. Buttons, selected outline rows, and thumbnail frames use the control radius; the mode track uses the group radius. Paper stays square. Save and page-field boundaries are thin neutral strokes; a selected thumbnail frame has a 2px blue boundary and a 20px circular check at its top-right corner.
 
-Lucide icons use a 24-unit view box with round caps and joins and a 1.75-unit stroke, generally displayed at 20px. Preserve the actual G artwork in `assets/g-mark.png` and the bundled icon assets and license in `third_party/lucide/`. The brand mark is not a substitute text glyph.
+The bundled icons use a 24-unit view box with round caps and joins and a 1.75-unit stroke, generally displayed at 20px. Preserve the actual G artwork in `assets/g-mark.png` and the bundled icon assets and license in `third_party/lucide/`. The brand mark is not a substitute text glyph.
 
 ## Components
 
@@ -300,7 +300,7 @@ Real bookmark titles follow their page source through organization. A page witho
 
 The selection summary stacks the count over an underlined Select all action. Rotate, Duplicate, and Delete form the primary action group; a subtle vertical divider separates movement controls when shown. Narrow windows retain these actions by wrapping, with More reserved for additional narrow-organizer commands.
 
-The lower status strip reports page position or selection count on the left, and live save state on the right in both Read and Organize. Original uses a document icon for an unchanged file just opened or reloaded; Unsaved uses a pencil for pending edits or a document without a saved file; Saved uses a check after a successful save. Labels and 14px Lucide icons use the muted status color. Undo/redo and tab changes update the state immediately; failed or cancelled saves do not mark edits saved. The centered header uses the same state, with modification state also available in document tabs. Organizer selection guidance remains available in the position tooltip. Existing document operations, search, forms, undo/redo, file dialogs, and explicit saving retain their behavior.
+The lower status strip reports page position or selection count on the left, and live save state on the right in both Read and Organize. Original uses a document icon for an unchanged file just opened or reloaded; Unsaved uses a pencil for pending edits or a document without a saved file; Saved uses a check after a successful save. Labels and 14px icons use the muted status color. Undo/redo and tab changes update the state immediately; failed or cancelled saves do not mark edits saved. The centered header uses the same state, with modification state also available in document tabs. Organizer selection guidance remains available in the position tooltip. Existing document operations, search, forms, undo/redo, file dialogs, and explicit saving retain their behavior.
 
 ### App Dialogs
 

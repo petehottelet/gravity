@@ -92,7 +92,7 @@ components:
 
 **Creative North Star: "Document-first clarity"**
 
-The selected first redesign combines Apple-inspired clarity, Lucide line icons, and Tufte's restraint. Cool neutral chrome frames the document; blue identifies selection and action. Reading and organizing have equal prominence in a persistent mode switch.
+The selected first redesign combines Apple-inspired clarity, line icons, and Tufte's restraint. Cool neutral chrome frames the document; blue identifies selection and action. Reading and organizing have equal prominence in a persistent mode switch.
 
 This system describes `draft.html`, `draft.css`, and `draft.js`. The comparison and styling-only alternate are studies, not token authorities. This is a browser prototype; native integration and full accessibility conformance remain outside its demonstrated scope.
 
@@ -161,7 +161,7 @@ Tonal separation and thin rules organize the application. Shadows establish pape
 
 ## Shapes
 
-Small rounded rectangles distinguish fields, controls, and groups using the frontmatter radius scale. Document pages remain square. Structural and field borders are 1px; selected thumbnail borders are 2px. A circular check marks selected thumbnails. Lucide SVGs generally use a 20px box and 1.75 stroke width, with smaller contextual variants.
+Small rounded rectangles distinguish fields, controls, and groups using the frontmatter radius scale. Document pages remain square. Structural and field borders are 1px; selected thumbnail borders are 2px. A circular check marks selected thumbnails. Icon SVGs generally use a 20px box and 1.75 stroke width, with smaller contextual variants.
 
 ## Components
 

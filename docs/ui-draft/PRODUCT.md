@@ -16,7 +16,7 @@ The native app supports reading, search, bookmarks, page organization, undo, sav
 
 ## Brand commitments
 
-Preserve Gravity's name and document-first purpose. The selected direction is the first Lucide redesign, with a Read/Organize switch and Outline/Pages sidebar. It uses Apple Human Interface Guidelines as a reference and Tufte's principles of clear information hierarchy and reduced non-content ornament. A subsequent styling-only comparison remains available as an alternate study; the user selected the first design after viewing both.
+Preserve Gravity's name and document-first purpose. The selected direction is the first Gravity redesign, with a Read/Organize switch and Outline/Pages sidebar. It uses Apple Human Interface Guidelines as a reference and Tufte's principles of clear information hierarchy and reduced non-content ornament. A subsequent styling-only comparison remains available as an alternate study; the user selected the first design after viewing both.
 
 ## Evidence
 

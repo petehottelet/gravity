@@ -1,6 +1,6 @@
 # Gravity UI comparison
 
-The selected direction is the original Lucide redesign in `draft.html`: Read/Organize controls, Outline/Pages sidebar, labeled page actions, and restrained document chrome. Open `index.html` to compare this selected design with the current Windows capture. The files work offline, including the icons. Select Reading or Organizing, then Existing, Side by side, or Selected design for a full-width view. The styling-only alternative is retained in `cleanup.html` for reference.
+The selected direction is the Gravity redesign in `draft.html`: Read/Organize controls, Outline/Pages sidebar, labeled page actions, and restrained document chrome. Open `index.html` to compare this selected design with the current Windows capture. The files work offline, including the icons. Select Reading or Organizing, then Existing, Side by side, or Selected design for a full-width view. The styling-only alternative is retained in `cleanup.html` for reference.
 
 This is an optional interface concept, not an implementation in the native app. No PDF files are opened, written, or printed. Changes last until the draft reloads. Reading and organizing have equal scope.
 
@@ -24,7 +24,6 @@ The draft targets WCAG AAA text contrast and takes interaction guidance from App
 
 ## Design references
 
-- [Lucide](https://lucide.dev/guide/)
 - [Apple accessibility guidance](https://developer.apple.com/design/human-interface-guidelines/accessibility)
 - [WCAG enhanced contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-enhanced.html)
 - [Edward Tufte: notebooks and information design](https://www.edwardtufte.com/notebook/)

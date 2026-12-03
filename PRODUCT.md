@@ -20,7 +20,7 @@ Multiple document tabs, outline and page navigation, tiled rendering, text selec
 
 ## Selected interface
 
-Use the selected Lucide direction demonstrated in `docs/ui-draft/draft.html`: a Read/Organize switch, one Outline/Pages sidebar, task-specific controls above the canvas, and document status below it. Keep the native window and multiple-document tabs. Use cool neutral surfaces, strong text contrast, restrained blue selection, and rounded controls. The alternative styling-only prototype is not the selected direction.
+Use the selected Gravity design demonstrated in `docs/ui-draft/draft.html`: a Read/Organize switch, one Outline/Pages sidebar, task-specific controls above the canvas, and document status below it. Keep the native window and multiple-document tabs. Use cool neutral surfaces, strong text contrast, restrained blue selection, and rounded controls. The alternative styling-only prototype is not the selected direction.
 
 ## Accessibility and constraints
 

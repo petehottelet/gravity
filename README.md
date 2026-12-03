@@ -63,7 +63,7 @@ Read PDFs, fill existing form fields, and rearrange, combine, cut, copy and past
 
 The following reading and page-organizing controls describe the Windows app. macOS coverage is listed below.
 
-The Windows interface uses bundled Lucide icons, a **Read / Organize** switch, and a shared **Pages / Outline** sidebar. Click the **Gravity logo** or the **…** button beside **Open** to fade the command row into labeled **File / Edit / View / Go / Pages / Help** menus. Click the logo again or the dots after Help to restore Open and the document controls. The row stays in place, and Windows animation preferences are respected. F10, menu access keys, the command palette, and keyboard shortcuts remain available. Primary controls use rounded targets, with page-specific commands above the document and save state below it. Drag any outer window edge or corner to resize.
+The Windows interface uses a **Read / Organize** switch and a shared **Pages / Outline** sidebar. Click the **Gravity logo** or the **…** button beside **Open** to fade the command row into labeled **File / Edit / View / Go / Pages / Help** menus. Click the logo again or the dots after Help to restore Open and the document controls. The row stays in place, and Windows animation preferences are respected. F10, menu access keys, the command palette, and keyboard shortcuts remain available. Primary controls use rounded targets, with page-specific commands above the document and save state below it. Drag any outer window edge or corner to resize.
 
 **Reading**
 - Continuous scrolling, or one page (or spread) at a time. Single, facing, and book (cover alone) layouts.
@@ -342,10 +342,6 @@ Saving builds the real PDF with the bundled engine in four steps:
 - Pages pasted in from *other* files don't bring those files' bookmarks along. The original document's bookmarks are kept.
 - Windows printing sends each page as an image at up to 300 DPI, scaled to fit the paper. macOS uses PDFKit and preserves actual size by default.
 - Startup time depends on how many fonts are installed. GDI+ (used by all WinForms apps) scans the installed fonts once per process. With about 2,800 font families, that scan alone takes about 0.65 s and the window appears in about 0.8 s. Gravity overlaps the scan with loading the document. Machines with a typical font set start noticeably faster.
-
-## UI concept
-
-- [Lucide UI concept](docs/ui-draft/README.md): an offline browser prototype of the selected reading/organizing design. Open `docs/ui-draft/index.html` locally to compare it with the saved reference screenshots. This concept has not replaced the native interface.
 
 ## License
 

@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Gravity.Tests
@@ -73,6 +74,11 @@ namespace Gravity.Tests
             } while (sw.ElapsedMilliseconds < ms);
         }
 
+        internal static void WaitForStartup(MainForm window)
+        {
+            if (!PumpUntil(() => window.Ready, 5000)) throw new TimeoutException("The window did not finish startup.");
+        }
+
         private static bool PumpUntil(Func<bool> cond, int ms)
         {
             var sw = Stopwatch.StartNew();
@@ -129,6 +135,55 @@ namespace Gravity.Tests
             return string.Join(" ", d.Pages.Select(p => p.Src == null ? "_" : SelfTest.PageText(p.Src, p.Index)));
         }
 
+        private static void Startup(string a, string b)
+        {
+            // Hold the installed-font scan open without relying on machine-specific timings.
+            var fonts = new TaskCompletionSource<bool>();
+            using (var window = new MainForm(new[] { a, "-page", "3" }, true, fonts.Task)
+                { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Bounds = new Rectangle(-4000, -4000, 1100, 800) })
+            {
+                window.Show();
+                var reader = Field<DocView>(window, "view");
+                Check(PumpUntil(() => reader.Visible && reader.PageCount == 5, 3000) &&
+                    reader.CurrentPage == 2 && !window.Ready && window.MainMenuStrip == null,
+                    "the requested PDF page opens before the menu fonts are ready");
+                var document = reader.Document;
+                var renderer = reader.Renderer;
+                using (var image = new Bitmap(reader.Width, reader.Height))
+                    reader.DrawToBitmap(image, reader.ClientRectangle);
+                Check(PumpUntil(() => renderer.IsIdle, 3000) && Field<long>(renderer, "bytes") > 0,
+                    "PDF tiles render while menu initialization is blocked");
+                reader.GoToPage(3);
+                fonts.SetResult(true);
+                WaitForStartup(window);
+                Check(reader.Document == document && reader.Renderer == renderer && reader.CurrentPage == 3 && reader.CanGoBack,
+                    "finishing the toolbar keeps the live reader, its page and navigation history");
+                reader.GoBack();
+                Check(reader.CurrentPage == 2, "Back returns to the page requested at launch");
+                window.Close();
+            }
+
+            fonts = new TaskCompletionSource<bool>();
+            using (var window = new MainForm(new string[0], true, fonts.Task)
+                { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000) })
+            {
+                window.Show();
+                Pump(30);
+                var home = Field<HomeView>(window, "home");
+                var missing = new RecentFile { Path = Path.Combine(Path.GetDirectoryName(a), "missing-recent.pdf") };
+                var existing = new RecentFile { Path = a };
+                home.SetRecent(new List<RecentFile> { existing, missing });
+                Check(home.Visible && !window.Ready && PumpUntil(() => Field<HashSet<RecentFile>>(home, "missing").SetEquals(new[] { missing }), 3000),
+                    "Home can display recent files and check missing paths before the menus load");
+                window.OpenFromOtherInstance(new[] { b, "--page", "2" });
+                fonts.SetResult(true);
+                WaitForStartup(window);
+                Check(Field<List<DocTab>>(window, "tabs").Count == 1 && Field<DocView>(window, "view").CurrentPage == 1,
+                    "a launch forwarded during startup opens exactly once at its requested page");
+                window.Close();
+            }
+        }
+
         public static void Run(string dir)
         {
             // A watchdog so a stray modal dialog can never hang the run.
@@ -144,13 +199,15 @@ namespace Gravity.Tests
             File.Copy(Path.Combine(dir, "A.pdf"), a, true);
             File.Copy(Path.Combine(dir, "B.pdf"), b, true);
 
+            Startup(a, b);
             form = new MainForm(new[] { a, b, o }, true);
             form.StartPosition = FormStartPosition.Manual;
             form.WindowState = FormWindowState.Normal;
             form.ShowInTaskbar = false;
             form.Bounds = new Rectangle(-4000, -4000, 1200, 860);
             form.Show();
-            Pump(600);
+            WaitForStartup(form);
+            Pump(100);
 
             var tabs = Field<List<DocTab>>(form, "tabs");
             var view = Field<DocView>(form, "view");
@@ -519,7 +576,7 @@ namespace Gravity.Tests
             })
             {
                 snapshot.Show();
-                Pump(120);
+                WaitForStartup(snapshot);
                 Check(!Field<TabStrip>(snapshot, "tabStrip").Visible && Field<DocumentHeader>(snapshot, "shellHeader").DocumentTitle == "A.pdf",
                     "single-document window uses centered identity without an extra tab row");
                 Check(PumpUntil(() => snapshot.IsDisposed, 18000) && File.Exists(capture),
@@ -546,7 +603,7 @@ namespace Gravity.Tests
             form = new MainForm(new[] { a, b }, true) { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual,
                 Bounds = new Rectangle(-4000, -4000, 1180, 860) };
             form.Show();
-            Pump(300);
+            WaitForStartup(form);
             Key(Keys.Alt | Keys.D1);
             CapturePanel("pages-default");
             var tabs = Field<List<DocTab>>(form, "tabs");

@@ -141,6 +141,7 @@ namespace Gravity
 
     internal sealed class DocumentHeader : Control
     {
+        public override Font Font { get { return ReaderFonts.Body; } }
         public string DocumentTitle = "", DocumentState = "";
         public readonly BrandMenuButton BrandAction;
         public DocumentHeader()
@@ -161,19 +162,16 @@ namespace Gravity
             Func<float, int> s = value => (int)Math.Round(value * scale);
             g.Clear(Theme.Chrome); g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             int side = s(202), width = Math.Max(1, Width - side * 2);
-            using (var title = new Font("Segoe UI Semibold", 9.75f))
-            using (var subtitle = new Font("Segoe UI", 8.25f))
-            {
-                TextRenderer.DrawText(g, DocumentTitle, title, new Rectangle(side, Height / 2 - s(17), width, s(20)), Theme.Text,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-                TextRenderer.DrawText(g, DocumentState, subtitle, new Rectangle(side, Height / 2 + s(3), width, s(17)), Theme.SubtleText,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-            }
+            TextRenderer.DrawText(g, DocumentTitle, ReaderFonts.Title, new Rectangle(side, Height / 2 - s(17), width, s(20)), Theme.Text,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, DocumentState, ReaderFonts.Subtitle, new Rectangle(side, Height / 2 + s(3), width, s(17)), Theme.SubtleText,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
     }
 
     internal sealed class BrandMenuButton : Button
     {
+        public override Font Font { get { return ReaderFonts.Body; } }
         public Color LogoColor { get; set; }
         private bool hovered, pressed;
         public BrandMenuButton()
@@ -200,9 +198,8 @@ namespace Gravity
                 using (var path = Theme.RoundRect(bounds, s(6)))
                 using (var brush = new SolidBrush(pressed ? Theme.Pressed : Theme.Hover)) g.FillPath(brush, path);
             Theme.DrawTintedImage(g, Brand.Mark, new Rectangle(s(20), (Height - s(23)) / 2, s(23), s(23)), LogoColor);
-            using (var font = new Font("Segoe UI", 11.25f, FontStyle.Bold))
-                TextRenderer.DrawText(g, "Gravity", font, new Rectangle(s(52), 0, Width - s(60), Height), Theme.Text,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(g, "Gravity", ReaderFonts.Brand, new Rectangle(s(52), 0, Width - s(60), Height), Theme.Text,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             if (Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g, bounds, Theme.Accent, Theme.Chrome);
         }
     }

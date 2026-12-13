@@ -29,6 +29,7 @@ namespace Gravity
     /// <summary>The reading view: renders pages continuously (or one row at a time) with tiles.</summary>
     internal sealed class DocView : CanvasControl
     {
+        public override Font Font { get { return ReaderFonts.Body; } }
         public static readonly double[] ZoomSteps = { 0.0833, 0.125, 0.18, 0.25, 0.3333, 0.5, 0.6667, 0.75, 1, 1.25, 1.5, 2, 3, 4, 6, 8, 10, 12, 16, 20, 24, 32, 48, 64 };
         private const int RefScale = 16;
 
@@ -118,6 +119,13 @@ namespace Gravity
             ClearHit();
             back.Clear();
             fwd.Clear();
+            RestoreViewState(st);
+        }
+
+        // Adding the toolbars can resize the viewport. Keep any selection and history
+        // created while the user was already reading the document.
+        internal void RestoreViewState(ViewState st)
+        {
             if (st == null) st = new ViewState();
             zoomMode = st.Mode;
             zoom = st.Zoom;

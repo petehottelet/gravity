@@ -124,6 +124,7 @@ namespace Gravity.Tests
                 using (var form = new MainForm(new string[0], true))
                 {
                     ShowOffscreen(form);
+                    UiTest.WaitForStartup(form);
                     var file = (ToolStripMenuItem)form.MainMenuStrip.Items[0];
                     var view = (ToolStripMenuItem)form.MainMenuStrip.Items[2];
                     Check(file.DropDownItems.Cast<ToolStripItem>().Any(item => item.Text.Replace("&", "") == "Icon Color…") &&

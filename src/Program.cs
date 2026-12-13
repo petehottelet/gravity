@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
@@ -36,17 +35,6 @@ namespace Gravity
                 try { FileAssociations.Register(Application.ExecutablePath, AppSettings.Load().IconColorHex); return 0; }
                 catch (Exception) { return 1; }
             }
-            // GDI+ scans every installed font the first time any font is created. On machines with
-            // thousands of fonts that takes most of a second, so start it immediately on another
-            // thread and overlap it with instance detection and loading the documents.
-            var fontWarmup = new Thread(delegate ()
-            {
-                try { using (new System.Drawing.Font("Segoe UI", 9f)) { } }
-                catch (Exception) { }
-            });
-            fontWarmup.IsBackground = true;
-            fontWarmup.Start();
-
             string id = InstanceId();
             bool separate = args.Contains("--new-window") || args.Contains("--screenshot");
             bool created;
@@ -67,7 +55,6 @@ namespace Gravity
                     return 1;
                 }
 
-                Preload(args);
                 var form = new MainForm(args, args.Contains("--screenshot"));
                 int si = Array.IndexOf(args, "--screenshot");
                 if (si >= 0 && si + 1 < args.Length)
@@ -92,37 +79,6 @@ namespace Gravity
                 GC.KeepAlive(mutex);
             }
             return 0;
-        }
-
-        /// <summary>
-        /// Opens the command-line documents (and warms PDFium's font mapping with a tiny render)
-        /// while GDI+ is still scanning fonts. Anything that needs a password or fails is left for
-        /// the normal path, which can show dialogs.
-        /// </summary>
-        private static void Preload(string[] args)
-        {
-            List<string> files;
-            int page;
-            MainForm.ParseArgs(args, out files, out page);
-            foreach (var f in files)
-            {
-                try
-                {
-                    string path = Path.GetFullPath(f.Trim('"'));
-                    if (!File.Exists(path) || ImageImport.Supports(path) || MainForm.Preloaded.ContainsKey(path)) continue;
-                    var src = PdfSource.Open(path, null);
-                    MainForm.Preloaded[path] = src;
-                    if (src.PageCount > 0)
-                    {
-                        var warm = RenderService.RenderTile(new TileKey(src, 0, 0, 48, 64, 0, 0));
-                        if (warm != null) warm.Dispose();
-                    }
-                }
-                catch (Exception)
-                {
-                    // Left for MainForm.OpenFiles, which reports errors and asks for passwords.
-                }
-            }
         }
 
         /// <summary>A per-user, per-session id so instances only talk to their own user's window.</summary>

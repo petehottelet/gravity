@@ -155,7 +155,7 @@ namespace Gravity.Tests
             using (var form = new MainForm(new[] { path }, true))
             {
                 form.StartPosition = FormStartPosition.Manual; form.Bounds = new Rectangle(-4000, -4000, 1100, 800); form.ShowInTaskbar = false; form.Show();
-                Until(() => Field<DocTab>(form, "active") != null);
+                UiTest.WaitForStartup(form);
                 var view = Field<DocView>(form, "view"); var panel = Field<SearchPanel>(form, "searchPanel");
                 var find = Field<ToolStripTextBox>(form, "findBox");
                 Call(form, "FocusFind"); find.Text = "alpha";

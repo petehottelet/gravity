@@ -78,7 +78,7 @@ The Windows interface uses a **Read / Organize** switch and a shared **Pages / O
 - Full screen (F11) and presentation mode (F5).
 - Remembers each file's page, zoom and layout. Recent files appear on the start page.
 - Reloads automatically when the file changes on disk (unless it has unsaved edits).
-- Printing.
+- Printing defaults to one-sided. Page 1 is the first thumbnail, and ranges print in document order.
 
 **Editing pages**
 - The **Pages** tab keeps thumbnails and page actions in the left sidebar beside the reading view. Toggle it with Ctrl+Shift+E; the sidebar's width, visibility, and last tab are remembered.
@@ -178,6 +178,12 @@ On Windows 10 or 11 with .NET Framework 4.8, build and run from PowerShell:
 
 The `bin` folder is the whole app. Copy `Gravity.exe`, `pdfium.dll`, `GravityPdf.ico` and the `licenses` folder anywhere and run it.
 
+### Printing on Windows
+
+Press **Ctrl+P** to print. Each job starts one-sided, even if the printer normally uses two sides. You can select two-sided printing in the printer preferences for that job. Gravity leaves the Windows default unchanged.
+
+Page numbers follow the **Pages** sidebar, including unsaved edits. Enter **1** to print the first thumbnail or `2-4` to print pages 2, 3 and 4 in that order. **Current page** uses the page you're reading or the focused page in Organize. Printed labels inside the PDF can differ from thumbnail numbers. A printer's reverse-order or output-tray settings can affect the order of the physical stack.
+
 ### Install and make it the default PDF viewer
 
 ```powershell
@@ -269,12 +275,14 @@ The engine tests generate their own PDFs, then check:
 - failed replacement and serialization preserving existing files, edits and undo
 - search, bookmarks and links
 - search counts, page ranges, PNG/JPEG export, UTF-8 text export and cancellation
+- one-sided print defaults, current page, ranges, and reordered pages without sending a print job
 - image-to-PDF conversion, paper sizes, margins, rotation and reopening
 - tiled rendering
 - form values, widget appearances, read-only fields, saving, and undo after saving
 - rejection of broken files
 
 The UI tests open the real window off-screen and drive it with Windows mouse and keyboard messages:
+- first-page rendering, navigation and forwarded launches while toolbars initialize
 - link clicks and history
 - text selection
 - zoom and layout keys
@@ -341,7 +349,7 @@ Saving builds the real PDF with the bundled engine in four steps:
 - No OCR or general annotation editor. macOS can add and edit free-text overlays. Form filling is limited to existing AcroForm fields.
 - Pages pasted in from *other* files don't bring those files' bookmarks along. The original document's bookmarks are kept.
 - Windows printing sends each page as an image at up to 300 DPI, scaled to fit the paper. macOS uses PDFKit and preserves actual size by default.
-- Startup time depends on how many fonts are installed. GDI+ (used by all WinForms apps) scans the installed fonts once per process. With about 2,800 font families, that scan alone takes about 0.65 s and the window appears in about 0.8 s. Gravity overlaps the scan with loading the document. Machines with a typical font set start noticeably faster.
+- On Windows, the reader and Home can appear before the toolbars. Gravity loads the PDF in the background and starts rendering the requested page while Windows initializes the system fonts for menus. Large or remote files can take longer to open.
 
 ## License
 

@@ -29,7 +29,7 @@ namespace Gravity.Tests
                 form.StartPosition = FormStartPosition.Manual;
                 form.Location = new Point(-2500, -2500);
                 form.Show();
-                Application.DoEvents();
+                UiTest.WaitForStartup(form);
                 var flags = BindingFlags.Instance | BindingFlags.NonPublic;
                 var view = (DocView)typeof(MainForm).GetField("view", flags).GetValue(form);
                 Exception failure = null;

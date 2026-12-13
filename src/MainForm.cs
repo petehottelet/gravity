@@ -5,6 +5,7 @@ using System.Drawing.Printing;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Gravity
@@ -79,8 +80,9 @@ namespace Gravity
         private Rectangle savedBounds;
         private readonly Timer reloadTimer = new Timer { Interval = 500 };
 
-        /// <summary>Documents opened by Program before the window existed, keyed by full path.</summary>
-        public static readonly Dictionary<string, PdfSource> Preloaded = new Dictionary<string, PdfSource>(StringComparer.OrdinalIgnoreCase);
+        private readonly Queue<Action> startupCommands = new Queue<Action>();
+        private readonly Task systemFonts;
+        internal bool Ready { get; private set; }
 
         /// <summary>Developer option: save a screenshot of the window to this path, then exit.</summary>
         public string ScreenshotPath;
@@ -91,7 +93,7 @@ namespace Gravity
 
         public MainForm(string[] args) : this(args, false) { }
 
-        public MainForm(string[] args, bool ephemeral)
+        public MainForm(string[] args, bool ephemeral, Task fontsReady = null)
         {
             startupArgs = args ?? new string[0];
             Ephemeral = ephemeral;
@@ -99,20 +101,19 @@ namespace Gravity
             Theme.SetAccent(settings.IconColorHex);
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX;
             Text = "Gravity";
-            Font = new Font("Segoe UI", 9f);
             AutoScaleMode = AutoScaleMode.None;
-            try { Icon = Brand.AppIcon() ?? Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            Icon = IconColor.CreateIcon(false, settings.IconColorHex);
             MinimumSize = new Size(S(520), S(380));
             BackColor = Theme.Chrome;
             renderer = new RenderService(this);
             renderer.TileReady += delegate
             {
                 if (view.Visible) view.Invalidate();
-                if (organizer.Visible) organizer.Invalidate();
+                if (organizer != null && organizer.Visible) organizer.Invalidate();
             };
-            BuildUi();
-            ApplyIconColor(settings.IconColorHex);
             RestoreWindow();
+            systemFonts = fontsReady ?? ReaderFonts.PrepareSystemFonts();
+            BuildReader();
             reloadTimer.Tick += OnReloadTimer;
             AllowDrop = true;
             DragEnter += OnFileDragEnter;
@@ -125,15 +126,56 @@ namespace Gravity
         // UI construction
         // =====================================================================
 
+        // Show the real reader, Home and window controls before WinForms needs its
+        // system fonts. Keep the same controls and tile cache when adding the tools.
+        private void BuildReader()
+        {
+            shellHeader = new DocumentHeader { Dock = DockStyle.Top, Height = S(55), DocumentState = "PDF reader and organizer" };
+            shellHeader.BrandAction.Width = S(144);
+            shellHeader.BrandAction.LogoColor = IconColor.Parse(settings.IconColorHex);
+            shellHeader.BrandAction.Click += delegate { WhenReady(() => SetApplicationMenus(!menuExpanded, true)); };
+            BuildWindowChrome();
+            view = new DocView { Renderer = renderer, Visible = false, AllowDrop = true };
+            home = new HomeView { AllowDrop = true, Visible = false };
+            if (settings.IconColorHex != IconColor.DefaultHex) home.SetIconColor(settings.IconColorHex);
+            home.OpenRequested += delegate { OpenDialog(); };
+            home.CombineRequested += delegate { WhenReady(CombineFiles); };
+            home.RecentRequested += path => OpenFiles(new[] { path }, -1);
+            home.RecentRemoveRequested += path => { settings.Forget(path); home.SetRecent(settings.Recent); };
+            view.FormFieldClicked += (index, field) => WhenReady(() => FillForm(index, field));
+            view.DragEnter += OnFileDragEnter;
+            view.DragDrop += OnFileDragDrop;
+            home.DragEnter += OnFileDragEnter;
+            home.DragDrop += OnFileDragDrop;
+            Controls.AddRange(new Control[] { home, view, shellHeader });
+            Resize += LayoutReader;
+            LayoutReader(this, EventArgs.Empty);
+        }
+
+        private void LayoutReader(object sender, EventArgs e)
+        {
+            int top = shellHeader.Height + CommandBarHeight;
+            home.Bounds = new Rectangle(0, top, ClientSize.Width, Math.Max(0, ClientSize.Height - top));
+            int left = settings.ShowBookmarks && ClientSize.Width >= S(420) ? SidebarWidth(ClientSize.Width) + S(1) : 0;
+            view.Bounds = new Rectangle(left, top + S(57), Math.Max(0, ClientSize.Width - left),
+                Math.Max(0, ClientSize.Height - top - S(57) - S(31)));
+        }
+
+        private void WhenReady(Action action)
+        {
+            if (Ready) action();
+            else startupCommands.Enqueue(action);
+        }
+
         private void BuildUi()
         {
             SuspendLayout();
-
+            Resize -= LayoutReader;
+            Font = new Font("Segoe UI", 9f);
             host = new Panel { Dock = DockStyle.Fill, BackColor = Theme.ViewBack };
-            view = new DocView { Dock = DockStyle.Fill, Renderer = renderer, Visible = false, AllowDrop = true };
+            view.Dock = home.Dock = DockStyle.Fill;
             organizer = new OrganizerView { Dock = DockStyle.Fill, Renderer = renderer, Visible = false };
             organizer.ThumbSize = settings.ThumbSize;
-            home = new HomeView { Dock = DockStyle.Fill, AllowDrop = true };
             host.Controls.Add(view);
             host.Controls.Add(organizer);
             host.Controls.Add(home);
@@ -207,17 +249,8 @@ namespace Gravity
             view.ViewChanged += delegate { SyncPageSelection(); UpdateUI(); };
             view.Enter += delegate { pageSelectionActive = false; SyncPageSelection(); UpdateUI(); };
             view.Notify += Toast;
-            view.FormFieldClicked += FillForm;
-            view.DragEnter += OnFileDragEnter;
-            view.DragDrop += OnFileDragDrop;
-            home.DragEnter += OnFileDragEnter;
-            home.DragDrop += OnFileDragDrop;
             tabStrip.DragEnter += OnFileDragEnter;
             tabStrip.DragDrop += OnFileDragDrop;
-            home.OpenRequested += delegate { OpenDialog(); };
-            home.CombineRequested += delegate { CombineFiles(); };
-            home.RecentRequested += path => OpenFiles(new[] { path }, -1);
-            home.RecentRemoveRequested += path => { settings.Forget(path); home.SetRecent(settings.Recent); };
             organizer.Enter += delegate { pageSelectionActive = true; UpdateUI(); };
             organizer.SelectionChanged += delegate
             {
@@ -378,7 +411,7 @@ namespace Gravity
             };
             bOpen = Btn("", "Open (Ctrl+O)", OpenDialog);
             bSave = Btn("", "Save (Ctrl+S)", () => { if (active != null) Save(active); });
-            bPrint = Btn("", "Print (Ctrl+P)", Print);
+            bPrint = Btn("", "Print (Ctrl+P)\nOne-sided by default. Page 1 is the first thumbnail.", Print);
             bUndo = Btn("", "Undo (Ctrl+Z)", Undo);
             bRedo = Btn("", "Redo (Ctrl+Y)", Redo);
             bSidebar = Btn("", "Show or hide sidebar (F12)", ToggleSidebar);
@@ -681,17 +714,37 @@ namespace Gravity
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr wParam, string lParam);
 
-        protected override void OnShown(EventArgs e)
+        protected override async void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            SendMessage(findBox.TextBox.Handle, 0x1501, (IntPtr)1, "Find");
-            home.SetRecent(settings.Recent);
             List<string> files;
             int page;
             ParseArgs(startupArgs, out files, out page);
-            if (files.Count > 0) OpenFiles(files, page);
+            home.Visible = files.Count == 0;
+            if (files.Count == 0) home.SetRecent(settings.Recent);
+            else shellHeader.DocumentState = "Opening…";
+            var commands = PrepareCommands();
+            if (files.Count > 0) await OpenFilesCore(files, page, commands);
+            await commands;
+            if (IsDisposed) return;
+            home.Visible = active == null;
             UpdateUI();
-            if (ScreenshotPath != null) BeginScreenshot();
+            Ready = true;
+            while (!IsDisposed && startupCommands.Count > 0) Guard(startupCommands.Dequeue());
+            if (!IsDisposed && ScreenshotPath != null) BeginScreenshot();
+        }
+
+        private async Task PrepareCommands()
+        {
+            await systemFonts;
+            if (IsDisposed) return;
+            if (active != null) active.View = view.GetState();
+            updating = true;
+            try { BuildUi(); }
+            finally { updating = false; }
+            SendMessage(findBox.TextBox.Handle, 0x1501, (IntPtr)1, "Find");
+            foreach (var tab in tabs) WatchFile(tab);
+            if (active != null) DisplayTab(active);
         }
 
         public static void ParseArgs(string[] args, out List<string> files, out int page)
@@ -715,6 +768,7 @@ namespace Gravity
         /// <summary>Called (on the UI thread) when another launch of Gravity forwards its arguments.</summary>
         public void OpenFromOtherInstance(string[] args)
         {
+            if (!Ready) { WhenReady(() => OpenFromOtherInstance(args)); return; }
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
             List<string> files;
             int page;
@@ -741,6 +795,12 @@ namespace Gravity
 
         public void OpenFiles(IEnumerable<string> paths, int page)
         {
+            // Interactive callers need their tabs immediately. Only launch reads yield.
+            OpenFilesCore(paths, page, null).GetAwaiter().GetResult();
+        }
+
+        private async Task OpenFilesCore(IEnumerable<string> paths, int page, Task commands)
+        {
             DocTab last = null;
             foreach (var raw in paths)
             {
@@ -749,13 +809,10 @@ namespace Gravity
                 catch (Exception) { continue; }
                 var existing = tabs.FirstOrDefault(t => t.Doc.FilePath != null && string.Equals(t.Doc.FilePath, path, StringComparison.OrdinalIgnoreCase));
                 if (existing != null) { last = existing; continue; }
-                if (!File.Exists(path))
-                {
-                    MessageBox.Show(this, "The file could not be found:\n" + path, "Gravity", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    continue;
-                }
                 if (ImageImport.Supports(path))
                 {
+                    if (commands != null) await commands;
+                    if (IsDisposed) return;
                     byte[] bytes = null;
                     if (WorkDialog.Run(this, "Open image", (cancel, progress) => bytes = ImageImport.Create(new[] { path },
                         new ImageImportOptions { Size = ImagePageSize.Image, Margin = 0 }, cancel, progress)))
@@ -768,8 +825,25 @@ namespace Gravity
                     continue;
                 }
                 PdfSource src;
-                if (Preloaded.TryGetValue(path, out src)) Preloaded.Remove(path);
-                else src = LoadSource(path);
+                if (commands == null) src = LoadSource(path);
+                else
+                {
+                    try { src = await Task.Run(() => PdfSource.Open(path, null)); }
+                    catch (PdfPasswordException ex)
+                    {
+                        if (IsDisposed) return;
+                        string password = Dialogs.Password(this, Path.GetFileName(path), ex.WasWrong);
+                        if (password == null) continue;
+                        src = LoadSource(path, password);
+                    }
+                    catch (Exception ex)
+                    {
+                        if (IsDisposed) return;
+                        ShowOpenError(path, ex);
+                        continue;
+                    }
+                    if (IsDisposed) { if (src != null) src.Dispose(); return; }
+                }
                 if (src == null) continue;
                 var tab = new DocTab { Doc = new EditDoc(src), View = settings.StateFor(path) };
                 AddTab(tab);
@@ -777,16 +851,27 @@ namespace Gravity
             }
             if (last != null)
             {
-                ActivateTab(last);
+                if (menu == null)
+                {
+                    active = last;
+                    Text = last.Doc.DisplayName + " – Gravity";
+                    shellHeader.DocumentTitle = last.Doc.DisplayName;
+                    shellHeader.DocumentState = Count(last.Doc.Pages.Count);
+                    shellHeader.Invalidate();
+                    home.Visible = false;
+                    view.Visible = true;
+                    view.SetDocument(last.Doc, last.View);
+                    view.Focus();
+                }
+                else ActivateTab(last);
                 if (page >= 0) view.GoToPage(page, false);
             }
             home.SetRecent(settings.Recent);
         }
 
         /// <summary>Loads a PDF, asking for a password if needed. Returns null (after telling the user) on failure.</summary>
-        private PdfSource LoadSource(string path)
+        private PdfSource LoadSource(string path, string pw = null)
         {
-            string pw = null;
             while (true)
             {
                 try
@@ -803,7 +888,7 @@ namespace Gravity
                 catch (Exception ex)
                 {
                     Cursor = Cursors.Default;
-                    MessageBox.Show(this, "Could not open “" + Path.GetFileName(path) + "”.\n\n" + ex.Message, "Gravity", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    ShowOpenError(path, ex);
                     return null;
                 }
                 finally
@@ -811,6 +896,12 @@ namespace Gravity
                     Cursor = Cursors.Default;
                 }
             }
+        }
+
+        private void ShowOpenError(string path, Exception ex)
+        {
+            MessageBox.Show(this, "Could not open “" + Path.GetFileName(path) + "”.\n\n" + ex.Message,
+                "Gravity", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         private List<PageRef> LoadPages(IEnumerable<string> paths)
@@ -828,8 +919,9 @@ namespace Gravity
         {
             tab.Doc.Changed += OnDocChanged;
             tabs.Add(tab);
-            WatchFile(tab);
             if (tab.Doc.FilePath != null) settings.Remember(tab.Doc.FilePath, tab.View);
+            if (menu == null) return;
+            WatchFile(tab);
             UpdateTabs();
         }
 
@@ -847,6 +939,11 @@ namespace Gravity
             CloseFind();
             pageSelectionActive = false;
             active = tab;
+            DisplayTab(tab);
+        }
+
+        private void DisplayTab(DocTab tab)
+        {
             ShowMode();
             if (tab == null)
             {
@@ -855,7 +952,8 @@ namespace Gravity
             }
             else
             {
-                view.SetDocument(tab.Doc, tab.View);
+                if (view.Document == tab.Doc) view.RestoreViewState(tab.View);
+                else view.SetDocument(tab.Doc, tab.View);
                 organizer.SetDocument(tab.Doc, tab.Organize ? tab.OrganizerFocus : tab.View.Page);
             }
             LoadToc();
@@ -1314,35 +1412,57 @@ namespace Gravity
             });
         }
 
+        internal static void SetPrintDefaults(PrinterSettings settings, int count)
+        {
+            // Set the job default before the dialog so the user can still opt into duplex.
+            settings.Duplex = Duplex.Simplex;
+            settings.MinimumPage = settings.FromPage = 1;
+            settings.MaximumPage = settings.ToPage = count;
+            settings.PrintRange = PrintRange.AllPages;
+        }
+
+        internal static Queue<PageRef> PagesToPrint(List<PageRef> pages, PrinterSettings settings, int current)
+        {
+            // Dialog ranges are one-based and inclusive. The reader and organizer already
+            // use zero-based positions in the edited document, independent of source indices.
+            int first = 0, end = pages.Count;
+            if (settings.PrintRange == PrintRange.SomePages)
+            {
+                first = Math.Max(1, settings.FromPage) - 1;
+                end = Math.Min(pages.Count, settings.ToPage);
+            }
+            else if (settings.PrintRange == PrintRange.CurrentPage)
+            {
+                first = Math.Max(0, current);
+                end = Math.Min(pages.Count, first + 1);
+            }
+            var result = new Queue<PageRef>(Math.Max(0, end - first));
+            for (int i = first; i < end; i++) result.Enqueue(pages[i]);
+            return result;
+        }
+
         private void Print()
         {
             if (active == null || active.Doc.Pages.Count == 0) return;
             var pages = active.Doc.Pages;
-            int n = pages.Count;
+            int current = Organizing ? organizer.FocusIndex : view.CurrentPage;
             using (var pd = new PrintDocument())
             using (var dlg = new PrintDialog { Document = pd, AllowSomePages = true, AllowCurrentPage = true, UseEXDialog = true })
             {
                 pd.DocumentName = active.Doc.DisplayName;
-                pd.PrinterSettings.MinimumPage = 1;
-                pd.PrinterSettings.MaximumPage = n;
-                pd.PrinterSettings.FromPage = 1;
-                pd.PrinterSettings.ToPage = n;
+                SetPrintDefaults(pd.PrinterSettings, pages.Count);
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
-                var ps = pd.PrinterSettings;
-                int from = 0, to = n - 1;
-                if (ps.PrintRange == PrintRange.SomePages) { from = Math.Max(1, ps.FromPage) - 1; to = Math.Min(n, ps.ToPage) - 1; }
-                else if (ps.PrintRange == PrintRange.CurrentPage) from = to = Organizing ? Math.Max(0, organizer.FocusIndex) : view.CurrentPage;
-                if (to < from) return;
-                int next = from;
+                var job = PagesToPrint(pages, pd.PrinterSettings, current);
+                if (job.Count == 0) return;
                 pd.QueryPageSettings += delegate (object s, QueryPageSettingsEventArgs e)
                 {
                     double w, h;
-                    DisplaySize(pages[next], out w, out h);
+                    DisplaySize(job.Peek(), out w, out h);
                     e.PageSettings.Landscape = w > h;
                 };
                 pd.PrintPage += delegate (object s, PrintPageEventArgs e)
                 {
-                    var p = pages[next];
+                    var p = job.Dequeue();
                     double w, h;
                     DisplaySize(p, out w, out h);
                     var area = e.Graphics.VisibleClipBounds;  // hundredths of an inch
@@ -1358,8 +1478,7 @@ namespace Gravity
                         using (var bmp = RenderService.RenderPage(p, (int)(dw / 100 * res), (int)(dh / 100 * res), Pdfium.FPDF_ANNOT | Pdfium.FPDF_PRINTING))
                             if (bmp != null) e.Graphics.DrawImage(bmp, dest);
                     }
-                    next++;
-                    e.HasMorePages = next <= to;
+                    e.HasMorePages = job.Count > 0;
                 };
                 Cursor = Cursors.WaitCursor;
                 try { pd.Print(); }
@@ -1607,6 +1726,12 @@ namespace Gravity
             UpdateUI();
         }
 
+        private int SidebarWidth(int available)
+        {
+            int limit = available < S(600) ? 160 : available < S(760) ? 190 : available < S(1000) ? 210 : 400;
+            return Math.Min(S(Math.Max(160, Math.Min(limit, settings.SidebarWidth))), Math.Max(S(160), available - S(300)));
+        }
+
         private void ApplySidebar()
         {
             if (content == null || layingOutPanels) return;
@@ -1614,8 +1739,7 @@ namespace Gravity
             try
             {
                 int available = content.ClientSize.Width;
-                int limit = available < S(600) ? 160 : available < S(760) ? 190 : available < S(1000) ? 210 : 400;
-                sidebar.Width = Math.Min(S(Math.Max(160, Math.Min(limit, settings.SidebarWidth))), Math.Max(S(160), available - S(300)));
+                sidebar.Width = SidebarWidth(available);
                 bool show = settings.ShowBookmarks && active != null && !fullscreen && available >= S(420);
                 sidebar.Visible = show;
                 splitter.Visible = show;
@@ -1794,6 +1918,14 @@ namespace Gravity
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if (!Ready)
+            {
+                if (keyData == (Keys.Alt | Keys.F4)) return base.ProcessCmdKey(ref msg, keyData);
+                if (keyData == (Keys.Control | Keys.O) && home.Visible) { OpenDialog(); return true; }
+                if (active != null && view.HandleKey(keyData)) return true;
+                WhenReady(() => HandleKey(keyData));
+                return true;
+            }
             try
             {
                 if (HandleKey(keyData)) return true;
@@ -2086,13 +2218,13 @@ namespace Gravity
             if (files == null) return;
             BeginInvoke((Action)delegate
             {
-                Guard(() =>
+                WhenReady(() => Guard(() =>
                 {
                     var images = files.Where(ImageImport.Supports).ToArray();
                     if (images.Length > 0) ImportImages(images, false, 0);
                     var pdfs = files.Where(f => !ImageImport.Supports(f)).ToArray();
                     if (pdfs.Length > 0) OpenFiles(pdfs, -1);
-                });
+                }));
             });
         }
 
@@ -2120,6 +2252,7 @@ namespace Gravity
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            if (menu == null) { base.OnFormClosing(e); return; }
             foreach (var tab in tabs.ToList())
             {
                 if (!tab.Doc.IsModified) continue;
@@ -2147,7 +2280,8 @@ namespace Gravity
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             foreach (var t in tabs) StopWatching(t);
-            findTimer.Stop(); findTimer.Dispose(); searchPanel.Cancel();
+            findTimer.Stop(); findTimer.Dispose();
+            if (searchPanel != null) searchPanel.Cancel();
             renderer.Dispose();
             base.OnFormClosed(e);
         }

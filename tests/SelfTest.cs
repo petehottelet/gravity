@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Drawing.Printing;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -26,6 +27,7 @@ namespace Gravity.Tests
             var tests = new List<KeyValuePair<string, Action>>
             {
                 T("open and read text", OpenAndRead),
+                T("print defaults and PDF page order", Printing),
                 T("reorder pages and save", Reorder),
                 T("cut from one PDF, paste into another, rotate", CutPasteAcrossDocs),
                 T("combine files, duplicate, blank page", CombineDuplicateBlank),
@@ -171,6 +173,37 @@ namespace Gravity.Tests
             Check(s.PageCount == 3 && Math.Abs(s.PageWidth(0) - 842) < 0.5 && Math.Abs(s.PageHeight(0) - 595) < 0.5, "page count and size");
             s.Dispose();
             Check(s.IsDisposed, "dispose");
+        }
+
+        private static void Printing()
+        {
+            var src = PdfSource.Open(A, null);
+            try
+            {
+                var pages = EditDoc.AllPages(src);
+                var settings = new PrinterSettings { Duplex = Duplex.Vertical };
+                MainForm.SetPrintDefaults(settings, pages.Count);
+                Check(settings.Duplex == Duplex.Simplex, "each job starts one-sided even with a duplex default");
+                Func<int, string> printed = current => Texts(MainForm.PagesToPrint(pages, settings, current).ToList());
+                Eq("A1 A2 A3 A4 A5", printed(4), "all pages start at page 1 even when reading the last page");
+                settings.PrintRange = PrintRange.SomePages;
+                settings.FromPage = settings.ToPage = 1;
+                Eq("A1", printed(4), "page 1 alone prints the first PDF page");
+                settings.FromPage = 2;
+                settings.ToPage = 4;
+                settings.Duplex = Duplex.Horizontal;
+                Eq("A2 A3 A4", printed(0), "page ranges include both ends in forward order");
+                Check(settings.Duplex == Duplex.Horizontal, "page selection preserves explicit two-sided printing");
+                settings.PrintRange = PrintRange.CurrentPage;
+                Eq("A5", printed(4), "current page uses the reader or organizer position");
+                MainForm.SetPrintDefaults(settings, pages.Count);
+                pages.Reverse();
+                Eq("A5 A4 A3 A2 A1", printed(2), "printing follows the current thumbnail order after reordering");
+                settings.PrintRange = PrintRange.SomePages;
+                settings.ToPage = 1;
+                Eq("A5", printed(2), "page 1 follows the first thumbnail after reordering");
+            }
+            finally { src.Dispose(); }
         }
 
         private static void Reorder()

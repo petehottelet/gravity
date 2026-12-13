@@ -155,7 +155,7 @@ namespace Gravity.Tests
             string input = Path.GetFullPath(Path.Combine(directory, "text-ui.pdf")); Fixture(input);
             using (var form = new MainForm(new[] { input }, true))
             {
-                form.StartPosition = FormStartPosition.Manual; form.Location = new Point(-2500, -2500); form.Show(); Application.DoEvents();
+                form.StartPosition = FormStartPosition.Manual; form.Location = new Point(-2500, -2500); form.Show(); UiTest.WaitForStartup(form);
                 var view = (DocView)typeof(MainForm).GetField("view", Private).GetValue(form);
                 Action<Keys> key = keys => typeof(MainForm).GetMethod("HandleKey", Private).Invoke(form, new object[] { keys });
                 Exception failure = null;

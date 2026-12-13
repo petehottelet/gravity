@@ -230,6 +230,7 @@ namespace Gravity
 
     internal sealed class CaptionButton : Button
     {
+        public override Font Font { get { return ReaderFonts.Body; } }
         public readonly int Hit;
         public bool Restore;
         private bool hovered;

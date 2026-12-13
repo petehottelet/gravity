@@ -279,7 +279,7 @@ namespace Gravity.Tests
             using (var form = new MainForm(new string[0], true))
             {
                 form.StartPosition = FormStartPosition.Manual; form.Location = new Point(-20000, -20000);
-                form.Show(); Application.DoEvents(); form.ApplyIconColor("#E63946");
+                form.Show(); UiTest.WaitForStartup(form); form.ApplyIconColor("#E63946");
                 var header = form.Controls.OfType<DocumentHeader>().First();
                 Check(header.BrandAction.LogoColor.ToArgb() == IconColor.Parse("#E63946").ToArgb(), "applying color updates the header logo immediately");
                 Capture(form, "icon-color-home");

@@ -194,16 +194,14 @@ namespace Gravity
                 ImageAlign = ContentAlignment.MiddleLeft, TextImageRelation = TextImageRelation.ImageBeforeText };
             saveStatus.Disposed += delegate { if (saveStatus.Image != null) saveStatus.Image.Dispose(); };
             documentStatus.Items.AddRange(new ToolStripItem[] { positionStatus, saveStatus }); host.Controls.Add(documentStatus);
-            shellHeader = new DocumentHeader { Dock = DockStyle.Top, Height = S(55) };
-            shellHeader.BrandAction.Width = S(144);
-            shellHeader.BrandAction.Click += delegate { SetApplicationMenus(!menuExpanded, true); };
-            BuildWindowChrome();
             tabStrip.Dock = DockStyle.Top; tabStrip.Height = S(34); Controls.Add(tabStrip);
-            Controls.Add(commandBar); Controls.Add(shellHeader);
+            Controls.Add(commandBar);
             Controls.SetChildIndex(content, 0); Controls.SetChildIndex(commandBar, 1); Controls.SetChildIndex(tabStrip, 2); Controls.SetChildIndex(shellHeader, 3);
             menu.Visible = false; menu.ForeColor = Theme.Text;
             sidebar.ResumeLayout(true); content.ResumeLayout(true); ResumeLayout(true); LayoutDocumentShell();
         }
+
+        private int CommandBarHeight { get { return S(ClientSize.Width < S(800) ? 106 : 60); } }
 
         private void LayoutDocumentShell()
         {
@@ -215,7 +213,7 @@ namespace Gravity
                 toolbar.Width = S(ClientSize.Width < S(700) ? 220 : 268);
                 toolbar.Bounds = new Rectangle(commandBar.Width - toolbar.Width, 0, toolbar.Width, S(54));
                 openingTools.Bounds = new Rectangle(0, 0, S(214), S(54));
-                commandBar.Height = S(compact ? 106 : 60);
+                commandBar.Height = CommandBarHeight;
                 modeTools.Bounds = new Rectangle((commandBar.Width - S(238)) / 2, S(compact ? 57 : 5), S(238), S(44));
                 menu.Bounds = new Rectangle(0, 0, commandBar.Width, S(54));
                 var entries = menu.Items.OfType<ToolStripMenuItem>().ToArray();

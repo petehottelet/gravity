@@ -298,9 +298,9 @@ namespace Gravity
             g.InterpolationMode = InterpolationMode.NearestNeighbor;
             g.PixelOffsetMode = PixelOffsetMode.Half;
             bool multiSource = pages.Any(p => p.Src != (doc.Base ?? pages[0].Src));
-            using (var labelFont = new Font("Segoe UI", 9f))
-            using (var numberFont = new Font("Segoe UI Semibold", 9f))
-            using (var titleFont = new Font("Segoe UI", 8.25f))
+            var labelFont = ReaderFonts.Body;
+            var numberFont = ReaderFonts.Heading;
+            var titleFont = ReaderFonts.Subtitle;
             using (var selBrush = new SolidBrush(Theme.ThumbnailSelection))
             using (var selPen = new Pen(Theme.Accent, Math.Max(1, S(2))))
             using (var borderPen = new Pen(Theme.PageBorder))

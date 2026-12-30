@@ -7,7 +7,6 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Gravity.Tests
@@ -137,49 +136,91 @@ namespace Gravity.Tests
 
         private static void Startup(string a, string b)
         {
-            // Hold the installed-font scan open without relying on machine-specific timings.
-            var fonts = new TaskCompletionSource<bool>();
-            using (var window = new MainForm(new[] { a, "-page", "3" }, true, fonts.Task)
+            using (var window = new MainForm(new[] { a, "-page", "3" }, true)
                 { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Bounds = new Rectangle(-4000, -4000, 1100, 800) })
             {
-                window.Show();
+                // Keep the worker from finishing the PDF until the first window is visible.
+                // Checking only after WaitForStartup would miss an empty command row.
+                lock (Pdfium.Lock)
+                {
+                    window.Show();
+                    var toggle = Field<ToolStripButton>(window, "bMenu");
+                    Check(window.MainMenuStrip != null && toggle != null && toggle.Visible &&
+                        toggle.Placement == ToolStripItemPlacement.Main && Field<ToolStripButton>(window, "bOpen").Visible,
+                        "Open and the application menu are visible on first show while the PDF is loading");
+                    if (toggle != null)
+                    {
+                        toggle.PerformClick();
+                        Check(window.MainMenuStrip.Visible && window.MainMenuStrip.Items.OfType<ToolStripMenuItem>().Count() == 6,
+                            "the application menus open before the file read completes");
+                        Field<ToolStripButton>(window, "bExpandedMenu").PerformClick();
+                        Application.DoEvents();
+                        Check(!window.Ready && (bool)Call(window, "ProcessCmdKey", new Message(), Keys.F10) &&
+                            window.MainMenuStrip.Visible && (bool)Call(window, "ProcessCmdKey", new Message(), Keys.Escape) &&
+                            !window.MainMenuStrip.Visible, "F10 and Escape switch the menu while the PDF is loading");
+                    }
+                }
+                WaitForStartup(window);
                 var reader = Field<DocView>(window, "view");
-                Check(PumpUntil(() => reader.Visible && reader.PageCount == 5, 3000) &&
-                    reader.CurrentPage == 2 && !window.Ready && window.MainMenuStrip == null,
-                    "the requested PDF page opens before the menu fonts are ready");
-                var document = reader.Document;
+                Check(ReferenceEquals(window.MainMenuStrip.Font, ReaderFonts.Toolbar) &&
+                    ReferenceEquals(Field<ToolStrip>(window, "modeTools").Font, ReaderFonts.Title) &&
+                    ReferenceEquals(Field<ToolStripDropDownButton>(window, "zoomChoice").Font, ReaderFonts.Zoom),
+                    "the menu, mode switch and zoom control reuse the reader's loaded font faces");
+                Check(reader.Visible && reader.PageCount == 5 && reader.CurrentPage == 2 &&
+                    Field<ToolStrip>(window, "modeTools").Visible && Field<ToolStrip>(window, "contextTools").Visible &&
+                    Field<Panel>(window, "sidebar").Visible && Field<StatusStrip>(window, "documentStatus").Visible,
+                    "the requested page opens with the Read/Organize switch, page controls, sidebar and status");
                 var renderer = reader.Renderer;
                 using (var image = new Bitmap(reader.Width, reader.Height))
                     reader.DrawToBitmap(image, reader.ClientRectangle);
                 Check(PumpUntil(() => renderer.IsIdle, 3000) && Field<long>(renderer, "bytes") > 0,
-                    "PDF tiles render while menu initialization is blocked");
+                    "the requested PDF page renders");
                 reader.GoToPage(3);
-                fonts.SetResult(true);
-                WaitForStartup(window);
-                Check(reader.Document == document && reader.Renderer == renderer && reader.CurrentPage == 3 && reader.CanGoBack,
-                    "finishing the toolbar keeps the live reader, its page and navigation history");
+                Check(reader.CurrentPage == 3 && reader.CanGoBack, "navigation from the launch page records history");
                 reader.GoBack();
                 Check(reader.CurrentPage == 2, "Back returns to the page requested at launch");
                 window.Close();
             }
 
-            fonts = new TaskCompletionSource<bool>();
-            using (var window = new MainForm(new string[0], true, fonts.Task)
+            using (var window = new MainForm(new[] { a, b }, true)
+                { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000) })
+            {
+                window.Shown += delegate { window.OpenFiles(new[] { a }, -1); };
+                window.Show();
+                WaitForStartup(window);
+                var tabs = Field<List<DocTab>>(window, "tabs");
+                Check(tabs.Count == 2 && tabs[0].Doc.FilePath == a && tabs[1].Doc.FilePath == b &&
+                    Field<DocTab>(window, "active") == tabs[1],
+                    "opening a prefetched PDF from the toolbar keeps each launch file in its own tab exactly once");
+                window.Close();
+            }
+
+            var controlFont = Control.DefaultFont;
+            using (var strip = new ToolStrip())
+            {
+                var menuFont = strip.Font;
+                ReaderFonts.PrepareWinForms();
+                using (var next = new ToolStrip())
+                    Check(ReferenceEquals(controlFont, Control.DefaultFont) && ReferenceEquals(menuFont, next.Font),
+                        "preparing another window leaves existing WinForms font defaults intact");
+            }
+            using (var window = new MainForm(new string[0], true)
                 { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000) })
             {
                 window.Show();
-                Pump(30);
+                Check(window.MainMenuStrip != null && Field<ToolStripButton>(window, "bMenu").Visible,
+                    "Home opens with the application menu available on first show");
+                window.OpenFromOtherInstance(new[] { b, "--page", "2" });
+                WaitForStartup(window);
+                Check(Field<List<DocTab>>(window, "tabs").Count == 1 && Field<DocView>(window, "view").CurrentPage == 1,
+                    "a launch forwarded during startup opens exactly once at its requested page");
+                Call(window, "CloseTab", Field<DocTab>(window, "active"));
                 var home = Field<HomeView>(window, "home");
                 var missing = new RecentFile { Path = Path.Combine(Path.GetDirectoryName(a), "missing-recent.pdf") };
                 var existing = new RecentFile { Path = a };
                 home.SetRecent(new List<RecentFile> { existing, missing });
-                Check(home.Visible && !window.Ready && PumpUntil(() => Field<HashSet<RecentFile>>(home, "missing").SetEquals(new[] { missing }), 3000),
-                    "Home can display recent files and check missing paths before the menus load");
-                window.OpenFromOtherInstance(new[] { b, "--page", "2" });
-                fonts.SetResult(true);
-                WaitForStartup(window);
-                Check(Field<List<DocTab>>(window, "tabs").Count == 1 && Field<DocView>(window, "view").CurrentPage == 1,
-                    "a launch forwarded during startup opens exactly once at its requested page");
+                Check(home.Visible && PumpUntil(() => Field<HashSet<RecentFile>>(home, "missing").SetEquals(new[] { missing }), 3000),
+                    "Home displays recent files and checks missing paths in the background");
                 window.Close();
             }
         }

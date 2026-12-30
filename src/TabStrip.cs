@@ -33,7 +33,7 @@ namespace Gravity
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX;
             Height = S(34);
             BackColor = Theme.Chrome;
-            Font = new Font("Segoe UI", 9f);
+            Font = ReaderFonts.Body;
             TabStop = true;
             AccessibleName = "Documents";
         }

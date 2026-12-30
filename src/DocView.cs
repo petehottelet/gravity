@@ -119,13 +119,7 @@ namespace Gravity
             ClearHit();
             back.Clear();
             fwd.Clear();
-            RestoreViewState(st);
-        }
 
-        // Adding the toolbars can resize the viewport. Keep any selection and history
-        // created while the user was already reading the document.
-        internal void RestoreViewState(ViewState st)
-        {
             if (st == null) st = new ViewState();
             zoomMode = st.Mode;
             zoom = st.Zoom;

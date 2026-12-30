@@ -21,7 +21,7 @@ namespace Gravity
         public TextEditor(PageRef page, int pageIndex, int selected, Action<IList<PdfTextEdit>> commit)
         {
             Text = "Edit text — page " + (pageIndex + 1);
-            Font = new Font("Segoe UI", 9f);
+            Font = ReaderFonts.Body;
             ForeColor = Theme.Text; BackColor = Theme.Chrome;
             AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96, 96);
             ClientSize = new Size(820, 540); MinimumSize = new Size(660, 480);

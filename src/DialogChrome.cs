@@ -17,7 +17,7 @@ namespace Gravity
         internal GravityDialog(string title, int width, int height)
         {
             Text = title;
-            Font = new Font("Segoe UI", 9.5f);
+            Font = ReaderFonts.Toolbar;
             ForeColor = Theme.Text;
             BackColor = Theme.Chrome;
             AutoScaleMode = AutoScaleMode.Dpi;
@@ -184,7 +184,7 @@ namespace Gravity
             protected override void OnPaint(PaintEventArgs e)
             {
                 float scale = e.Graphics.DpiX / 96f;
-                using (var font = new Font("Segoe UI Semibold", Font.SizeInPoints * 12f / 9.5f))
+                using (var font = new Font(ReaderFonts.Heading.FontFamily, Font.SizeInPoints * 12f / 9.5f))
                     TextRenderer.DrawText(e.Graphics, Text, font, new Rectangle((int)(24 * scale), 0, Math.Max(1, Width - (int)(84 * scale)), Height),
                         Theme.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 using (var pen = new Pen(Theme.ChromeBorder)) e.Graphics.DrawLine(pen, 0, Height - 1, Width, Height - 1);

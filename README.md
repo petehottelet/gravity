@@ -282,7 +282,7 @@ The engine tests generate their own PDFs, then check:
 - rejection of broken files
 
 The UI tests open the real window off-screen and drive it with Windows mouse and keyboard messages:
-- first-page rendering, navigation and forwarded launches while toolbars initialize
+- first-show menu availability, requested-page rendering, navigation and forwarded launches
 - link clicks and history
 - text selection
 - zoom and layout keys
@@ -349,7 +349,7 @@ Saving builds the real PDF with the bundled engine in four steps:
 - No OCR or general annotation editor. macOS can add and edit free-text overlays. Form filling is limited to existing AcroForm fields.
 - Pages pasted in from *other* files don't bring those files' bookmarks along. The original document's bookmarks are kept.
 - Windows printing sends each page as an image at up to 300 DPI, scaled to fit the paper. macOS uses PDFKit and preserves actual size by default.
-- On Windows, the reader and Home can appear before the toolbars. Gravity loads the PDF in the background and starts rendering the requested page while Windows initializes the system fonts for menus. Large or remote files can take longer to open.
+- On Windows, Gravity starts reading the first PDF while it builds the menus and toolbars. It loads the interface fonts directly when possible. The window opens with its controls in place even when Windows needs to look up fonts. Large or remote files can take longer to open.
 
 ## License
 

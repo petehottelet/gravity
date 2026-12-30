@@ -2,20 +2,20 @@ using System;
 using System.Drawing;
 using System.Drawing.Text;
 using System.IO;
-using System.Threading.Tasks;
+using System.Reflection;
 using System.Windows.Forms;
 
 namespace Gravity
 {
     /// <summary>
-    /// The reader paints with just the Windows UI faces. Opening their files directly avoids
-    /// enumerating every installed family before the first frame. Keep the collection alive
-    /// with its fonts for the lifetime of the UI thread.
+    /// Shared UI fonts. Load the few faces used by the window directly so that
+    /// constructing a toolbar or painting a thumbnail doesn't scan installed fonts.
     /// </summary>
     internal static class ReaderFonts
     {
         private static readonly PrivateFontCollection faces = new PrivateFontCollection();
         public static readonly Font Body, Title, Subtitle, Brand, Item, Button, Heading, Small;
+        public static readonly Font Toolbar, Zoom, SidebarTitle;
 
         static ReaderFonts()
         {
@@ -30,6 +30,8 @@ namespace Gravity
             using (var medium = Family("Segoe UI Semibold"))
             {
                 Body = new Font(regular, 9f);
+                Toolbar = new Font(regular, 9.5f);
+                Zoom = new Font(regular, 9.75f);
                 Item = new Font(regular, 10f);
                 Small = new Font(regular, 8.5f);
                 Subtitle = new Font(regular, 8.25f);
@@ -37,6 +39,7 @@ namespace Gravity
                 Title = new Font(medium, 9.75f);
                 Button = new Font(medium, 10f);
                 Heading = new Font(medium, 9f);
+                SidebarTitle = new Font(medium, 8.25f);
             }
         }
 
@@ -49,15 +52,26 @@ namespace Gravity
             }
         }
 
-        public static Task PrepareSystemFonts()
+        public static void PrepareWinForms()
         {
-            // Creating a GDI handle during the GDI+ system font scan would block painting.
-            // Let TextRenderer cache the reader's handles on the UI thread first.
-            foreach (var font in new[] { Body, Title, Subtitle, Brand, Item, Button, Heading, Small })
-                TextRenderer.MeasureText("M", font);
-            // Do not occupy the worker needed for the first file read on a cold thread pool.
-            return Task.Factory.StartNew(delegate { using (new Font("Segoe UI", 9f)) { } },
-                TaskCreationOptions.LongRunning);
+            // .NET Framework 4.8 consults both defaults during construction, before
+            // a control can be assigned its own Font. There is no public setter.
+            // Seed only empty, process-local caches on the UI thread. If WinForms
+            // changes or access is restricted, it can initialize its own defaults.
+            TrySetDefault(typeof(Control));
+            TrySetDefault(typeof(ToolStripManager));
+        }
+
+        private static void TrySetDefault(Type owner)
+        {
+            try
+            {
+                var field = owner.GetField("defaultFont", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+                if (field != null && field.FieldType == typeof(Font) && !field.IsInitOnly && field.GetValue(null) == null)
+                    field.SetValue(null, Body.Clone());
+            }
+            catch (MemberAccessException) { }
+            catch (System.Security.SecurityException) { }
         }
     }
 }

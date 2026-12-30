@@ -30,7 +30,9 @@ namespace Gravity
         private List<PageRef> clipboard = new List<PageRef>();
         private List<PageRef> pendingSelection;
         private PdfSource tocBase;
-        private readonly string[] startupArgs;
+        private readonly List<string> startupFiles;
+        private readonly int startupPage;
+        private Task<PdfSource> firstPdf;
         private readonly float dpi;
         private bool updating;
 
@@ -81,7 +83,6 @@ namespace Gravity
         private readonly Timer reloadTimer = new Timer { Interval = 500 };
 
         private readonly Queue<Action> startupCommands = new Queue<Action>();
-        private readonly Task systemFonts;
         internal bool Ready { get; private set; }
 
         /// <summary>Developer option: save a screenshot of the window to this path, then exit.</summary>
@@ -93,12 +94,15 @@ namespace Gravity
 
         public MainForm(string[] args) : this(args, false) { }
 
-        public MainForm(string[] args, bool ephemeral, Task fontsReady = null)
+        public MainForm(string[] args, bool ephemeral)
         {
-            startupArgs = args ?? new string[0];
+            List<string> files;
+            ParseArgs(args ?? new string[0], out files, out startupPage);
+            startupFiles = FullPaths(files).ToList();
             Ephemeral = ephemeral;
             settings = ephemeral ? new AppSettings() : AppSettings.Load();
             Theme.SetAccent(settings.IconColorHex);
+            ReaderFonts.PrepareWinForms();
             using (var g = Graphics.FromHwnd(IntPtr.Zero)) dpi = g.DpiX;
             Text = "Gravity";
             AutoScaleMode = AutoScaleMode.None;
@@ -112,8 +116,6 @@ namespace Gravity
                 if (organizer != null && organizer.Visible) organizer.Invalidate();
             };
             RestoreWindow();
-            systemFonts = fontsReady ?? ReaderFonts.PrepareSystemFonts();
-            BuildReader();
             reloadTimer.Tick += OnReloadTimer;
             AllowDrop = true;
             DragEnter += OnFileDragEnter;
@@ -126,39 +128,19 @@ namespace Gravity
         // UI construction
         // =====================================================================
 
-        // Show the real reader, Home and window controls before WinForms needs its
-        // system fonts. Keep the same controls and tile cache when adding the tools.
-        private void BuildReader()
+        // Start reading while WinForms initializes its fonts and toolbars. OnLoad
+        // runs before the window becomes visible, so there is only one layout.
+        protected override void OnLoad(EventArgs e)
         {
-            shellHeader = new DocumentHeader { Dock = DockStyle.Top, Height = S(55), DocumentState = "PDF reader and organizer" };
-            shellHeader.BrandAction.Width = S(144);
-            shellHeader.BrandAction.LogoColor = IconColor.Parse(settings.IconColorHex);
-            shellHeader.BrandAction.Click += delegate { WhenReady(() => SetApplicationMenus(!menuExpanded, true)); };
-            BuildWindowChrome();
-            view = new DocView { Renderer = renderer, Visible = false, AllowDrop = true };
-            home = new HomeView { AllowDrop = true, Visible = false };
-            if (settings.IconColorHex != IconColor.DefaultHex) home.SetIconColor(settings.IconColorHex);
-            home.OpenRequested += delegate { OpenDialog(); };
-            home.CombineRequested += delegate { WhenReady(CombineFiles); };
-            home.RecentRequested += path => OpenFiles(new[] { path }, -1);
-            home.RecentRemoveRequested += path => { settings.Forget(path); home.SetRecent(settings.Recent); };
-            view.FormFieldClicked += (index, field) => WhenReady(() => FillForm(index, field));
-            view.DragEnter += OnFileDragEnter;
-            view.DragDrop += OnFileDragDrop;
-            home.DragEnter += OnFileDragEnter;
-            home.DragDrop += OnFileDragDrop;
-            Controls.AddRange(new Control[] { home, view, shellHeader });
-            Resize += LayoutReader;
-            LayoutReader(this, EventArgs.Empty);
-        }
-
-        private void LayoutReader(object sender, EventArgs e)
-        {
-            int top = shellHeader.Height + CommandBarHeight;
-            home.Bounds = new Rectangle(0, top, ClientSize.Width, Math.Max(0, ClientSize.Height - top));
-            int left = settings.ShowBookmarks && ClientSize.Width >= S(420) ? SidebarWidth(ClientSize.Width) + S(1) : 0;
-            view.Bounds = new Rectangle(left, top + S(57), Math.Max(0, ClientSize.Width - left),
-                Math.Max(0, ClientSize.Height - top - S(57) - S(31)));
+            if (startupFiles.Count > 0 && !ImageImport.Supports(startupFiles[0]))
+                firstPdf = Task.Run(() => PdfSource.Open(startupFiles[0], null));
+            updating = true;
+            try { BuildUi(); }
+            finally { updating = false; }
+            home.Visible = startupFiles.Count == 0;
+            UpdateUI();
+            if (startupFiles.Count > 0) shellHeader.DocumentState = "Opening…";
+            base.OnLoad(e);
         }
 
         private void WhenReady(Action action)
@@ -170,10 +152,26 @@ namespace Gravity
         private void BuildUi()
         {
             SuspendLayout();
-            Resize -= LayoutReader;
-            Font = new Font("Segoe UI", 9f);
+            Font = ReaderFonts.Body;
+            shellHeader = new DocumentHeader { Dock = DockStyle.Top, Height = S(55), DocumentState = "PDF reader and organizer" };
+            shellHeader.BrandAction.Width = S(144);
+            shellHeader.BrandAction.LogoColor = IconColor.Parse(settings.IconColorHex);
+            shellHeader.BrandAction.Click += delegate { SetApplicationMenus(!menuExpanded, true); };
+            Controls.Add(shellHeader);
+            BuildWindowChrome();
             host = new Panel { Dock = DockStyle.Fill, BackColor = Theme.ViewBack };
-            view.Dock = home.Dock = DockStyle.Fill;
+            view = new DocView { Dock = DockStyle.Fill, Renderer = renderer, Visible = false, AllowDrop = true };
+            home = new HomeView { Dock = DockStyle.Fill, AllowDrop = true, Visible = false };
+            if (settings.IconColorHex != IconColor.DefaultHex) home.SetIconColor(settings.IconColorHex);
+            home.OpenRequested += delegate { OpenDialog(); };
+            home.CombineRequested += delegate { CombineFiles(); };
+            home.RecentRequested += path => OpenFiles(new[] { path }, -1);
+            home.RecentRemoveRequested += path => { settings.Forget(path); home.SetRecent(settings.Recent); };
+            view.FormFieldClicked += FillForm;
+            view.DragEnter += OnFileDragEnter;
+            view.DragDrop += OnFileDragDrop;
+            home.DragEnter += OnFileDragEnter;
+            home.DragDrop += OnFileDragDrop;
             organizer = new OrganizerView { Dock = DockStyle.Fill, Renderer = renderer, Visible = false };
             organizer.ThumbSize = settings.ThumbSize;
             host.Controls.Add(view);
@@ -195,7 +193,7 @@ namespace Gravity
                 Height = S(30),
                 Padding = new Padding(S(10), 0, 0, 0),
                 TextAlign = ContentAlignment.MiddleLeft,
-                Font = new Font("Segoe UI Semibold", 9f),
+                Font = ReaderFonts.Heading,
                 ForeColor = Theme.SubtleText,
                 BackColor = Color.White,
             };
@@ -209,7 +207,7 @@ namespace Gravity
                 HotTracking = true,
                 ItemHeight = S(24),
                 Indent = S(14),
-                Font = new Font("Segoe UI", 9f),
+                Font = ReaderFonts.Body,
             };
             tocEmpty = new Label { Text = "This document has no bookmarks.", Dock = DockStyle.Fill, TextAlign = ContentAlignment.TopCenter, ForeColor = Theme.SubtleText, Padding = new Padding(S(10)), Visible = false };
             sidebar.Controls.Add(toc);
@@ -295,7 +293,7 @@ namespace Gravity
             pagePanel = new Panel { Dock = DockStyle.Right, Width = S(240), BackColor = Color.White, Visible = false };
             pageBody = new Panel { Dock = DockStyle.Fill };
             var header = PageTools();
-            header.Items.Add(new ToolStripLabel("Pages") { Font = new Font("Segoe UI Semibold", 9f) });
+            header.Items.Add(new ToolStripLabel("Pages") { Font = ReaderFonts.Heading });
             var collapse = Btn("\uE76C", "Collapse pages (Ctrl+Shift+E)", TogglePagePanel);
             collapse.Alignment = ToolStripItemAlignment.Right;
             collapse.AccessibleName = "Collapse pages";
@@ -407,7 +405,7 @@ namespace Gravity
                 Padding = new Padding(S(6), S(3), S(6), S(3)),
                 BackColor = Color.White,
                 Stretch = true,
-                Font = new Font("Segoe UI", 9f),
+                Font = ReaderFonts.Body,
             };
             bOpen = Btn("", "Open (Ctrl+O)", OpenDialog);
             bSave = Btn("", "Save (Ctrl+S)", () => { if (active != null) Save(active); });
@@ -466,7 +464,7 @@ namespace Gravity
             bInsert.DropDownItems.Add("Paste before the selection", null, delegate { Guard(() => PastePages(true)); });
             bExtract = Btn("", "Copy the selected pages into a new tab", ExtractPages, "Extract");
 
-            bMatchCase = new ToolStripButton("Aa") { CheckOnClick = true, ToolTipText = "Match case", AutoToolTip = false, Alignment = ToolStripItemAlignment.Right, Checked = settings.MatchCase, Font = new Font("Segoe UI Semibold", 9f), Margin = new Padding(S(1), S(1), S(4), S(2)) };
+            bMatchCase = new ToolStripButton("Aa") { CheckOnClick = true, ToolTipText = "Match case", AutoToolTip = false, Alignment = ToolStripItemAlignment.Right, Checked = settings.MatchCase, Font = ReaderFonts.Heading, Margin = new Padding(S(1), S(1), S(4), S(2)) };
             bMatchCase.CheckedChanged += delegate { settings.MatchCase = bMatchCase.Checked; searchPanel.MatchCase = bMatchCase.Checked; QueueFind(); };
             bFindNext = Btn("", "Find next (F3)", () => FindNext(true));
             bFindPrev = Btn("", "Find previous (Shift+F3)", () => FindNext(false));
@@ -545,7 +543,7 @@ namespace Gravity
 
         private void BuildMenu()
         {
-            menu = new MenuStrip { Renderer = new FlatRenderer(), BackColor = Theme.Chrome, Padding = new Padding(S(4), S(2), 0, S(2)), Font = new Font("Segoe UI", 9f) };
+            menu = new MenuStrip { Renderer = new FlatRenderer(), BackColor = Theme.Chrome, Padding = new Padding(S(4), S(2), 0, S(2)), Font = ReaderFonts.Body };
 
             var file = new ToolStripMenuItem("&File");
             miRecent = new ToolStripMenuItem("Open &Recent");
@@ -717,34 +715,15 @@ namespace Gravity
         protected override async void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            List<string> files;
-            int page;
-            ParseArgs(startupArgs, out files, out page);
-            home.Visible = files.Count == 0;
-            if (files.Count == 0) home.SetRecent(settings.Recent);
-            else shellHeader.DocumentState = "Opening…";
-            var commands = PrepareCommands();
-            if (files.Count > 0) await OpenFilesCore(files, page, commands);
-            await commands;
+            SendMessage(findBox.TextBox.Handle, 0x1501, (IntPtr)1, "Find");
+            if (startupFiles.Count == 0) home.SetRecent(settings.Recent);
+            else await OpenFilesCore(startupFiles, startupPage, true);
             if (IsDisposed) return;
             home.Visible = active == null;
             UpdateUI();
             Ready = true;
             while (!IsDisposed && startupCommands.Count > 0) Guard(startupCommands.Dequeue());
             if (!IsDisposed && ScreenshotPath != null) BeginScreenshot();
-        }
-
-        private async Task PrepareCommands()
-        {
-            await systemFonts;
-            if (IsDisposed) return;
-            if (active != null) active.View = view.GetState();
-            updating = true;
-            try { BuildUi(); }
-            finally { updating = false; }
-            SendMessage(findBox.TextBox.Handle, 0x1501, (IntPtr)1, "Find");
-            foreach (var tab in tabs) WatchFile(tab);
-            if (active != null) DisplayTab(active);
         }
 
         public static void ParseArgs(string[] args, out List<string> files, out int page)
@@ -762,6 +741,17 @@ namespace Gravity
                 else if (a == "--screenshot" || a == "--size") i++;
                 else if (a.StartsWith("--")) { }
                 else files.Add(a);
+            }
+        }
+
+        private static IEnumerable<string> FullPaths(IEnumerable<string> paths)
+        {
+            foreach (var raw in paths)
+            {
+                string path;
+                try { path = Path.GetFullPath(raw.Trim('"')); }
+                catch (Exception) { continue; }
+                yield return path;
             }
         }
 
@@ -796,22 +786,27 @@ namespace Gravity
         public void OpenFiles(IEnumerable<string> paths, int page)
         {
             // Interactive callers need their tabs immediately. Only launch reads yield.
-            OpenFilesCore(paths, page, null).GetAwaiter().GetResult();
+            OpenFilesCore(FullPaths(paths), page, false).GetAwaiter().GetResult();
         }
 
-        private async Task OpenFilesCore(IEnumerable<string> paths, int page, Task commands)
+        private DocTab FindTab(string path)
+        {
+            return tabs.FirstOrDefault(t => string.Equals(t.Doc.FilePath, path, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private async Task OpenFilesCore(IEnumerable<string> paths, int page, bool launch)
         {
             DocTab last = null;
-            foreach (var raw in paths)
+            foreach (var path in paths)
             {
-                string path;
-                try { path = Path.GetFullPath(raw.Trim('"')); }
-                catch (Exception) { continue; }
-                var existing = tabs.FirstOrDefault(t => t.Doc.FilePath != null && string.Equals(t.Doc.FilePath, path, StringComparison.OrdinalIgnoreCase));
-                if (existing != null) { last = existing; continue; }
+                // Consume the prefetched read only for the first launch path, even
+                // if Open has already created a tab for it from the new toolbar.
+                var pending = launch ? firstPdf : null;
+                if (launch) firstPdf = null;
+                var existing = FindTab(path);
+                if (existing != null && pending == null) { last = existing; continue; }
                 if (ImageImport.Supports(path))
                 {
-                    if (commands != null) await commands;
                     if (IsDisposed) return;
                     byte[] bytes = null;
                     if (WorkDialog.Run(this, "Open image", (cancel, progress) => bytes = ImageImport.Create(new[] { path },
@@ -825,10 +820,10 @@ namespace Gravity
                     continue;
                 }
                 PdfSource src;
-                if (commands == null) src = LoadSource(path);
+                if (!launch) src = LoadSource(path);
                 else
                 {
-                    try { src = await Task.Run(() => PdfSource.Open(path, null)); }
+                    try { src = await (pending ?? Task.Run(() => PdfSource.Open(path, null))); }
                     catch (PdfPasswordException ex)
                     {
                         if (IsDisposed) return;
@@ -843,6 +838,13 @@ namespace Gravity
                         continue;
                     }
                     if (IsDisposed) { if (src != null) src.Dispose(); return; }
+                    existing = FindTab(path);
+                    if (existing != null)
+                    {
+                        if (src != null) src.Dispose();
+                        last = existing;
+                        continue;
+                    }
                 }
                 if (src == null) continue;
                 var tab = new DocTab { Doc = new EditDoc(src), View = settings.StateFor(path) };
@@ -851,19 +853,7 @@ namespace Gravity
             }
             if (last != null)
             {
-                if (menu == null)
-                {
-                    active = last;
-                    Text = last.Doc.DisplayName + " – Gravity";
-                    shellHeader.DocumentTitle = last.Doc.DisplayName;
-                    shellHeader.DocumentState = Count(last.Doc.Pages.Count);
-                    shellHeader.Invalidate();
-                    home.Visible = false;
-                    view.Visible = true;
-                    view.SetDocument(last.Doc, last.View);
-                    view.Focus();
-                }
-                else ActivateTab(last);
+                ActivateTab(last);
                 if (page >= 0) view.GoToPage(page, false);
             }
             home.SetRecent(settings.Recent);
@@ -920,7 +910,6 @@ namespace Gravity
             tab.Doc.Changed += OnDocChanged;
             tabs.Add(tab);
             if (tab.Doc.FilePath != null) settings.Remember(tab.Doc.FilePath, tab.View);
-            if (menu == null) return;
             WatchFile(tab);
             UpdateTabs();
         }
@@ -939,11 +928,6 @@ namespace Gravity
             CloseFind();
             pageSelectionActive = false;
             active = tab;
-            DisplayTab(tab);
-        }
-
-        private void DisplayTab(DocTab tab)
-        {
             ShowMode();
             if (tab == null)
             {
@@ -952,8 +936,7 @@ namespace Gravity
             }
             else
             {
-                if (view.Document == tab.Doc) view.RestoreViewState(tab.View);
-                else view.SetDocument(tab.Doc, tab.View);
+                view.SetDocument(tab.Doc, tab.View);
                 organizer.SetDocument(tab.Doc, tab.Organize ? tab.OrganizerFocus : tab.View.Page);
             }
             LoadToc();
@@ -1916,12 +1899,19 @@ namespace Gravity
 
         private bool TextFocused { get { return findBox.Focused || searchPanel.QueryFocused || pageBox.Focused || zoomBox.Focused || (customZoom != null && customZoom.Focused); } }
 
+        private static readonly Keys[] menuKeys = { Keys.F, Keys.E, Keys.V, Keys.G, Keys.P, Keys.H };
+
+        private static bool IsMenuShortcut(Keys key)
+        {
+            return key == Keys.F10 || ((key & Keys.Modifiers) == Keys.Alt && Array.IndexOf(menuKeys, key & Keys.KeyCode) >= 0);
+        }
+
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (!Ready)
+            if (!Ready && !menuExpanded && !IsMenuShortcut(keyData))
             {
                 if (keyData == (Keys.Alt | Keys.F4)) return base.ProcessCmdKey(ref msg, keyData);
-                if (keyData == (Keys.Control | Keys.O) && home.Visible) { OpenDialog(); return true; }
+                if (keyData == (Keys.Control | Keys.O)) { OpenDialog(); return true; }
                 if (active != null && view.HandleKey(keyData)) return true;
                 WhenReady(() => HandleKey(keyData));
                 return true;
@@ -1940,11 +1930,9 @@ namespace Gravity
 
         private bool HandleKey(Keys k)
         {
-            if (!fullscreen && (k == Keys.F10 || k == (Keys.Alt | Keys.F) || k == (Keys.Alt | Keys.E) ||
-                k == (Keys.Alt | Keys.V) || k == (Keys.Alt | Keys.G) || k == (Keys.Alt | Keys.P) || k == (Keys.Alt | Keys.H)))
+            if (!fullscreen && IsMenuShortcut(k))
             {
                 SetApplicationMenus(true, false); commandBar.FinishTransition(); menu.Focus();
-                Keys[] menuKeys = { Keys.F, Keys.E, Keys.V, Keys.G, Keys.P, Keys.H };
                 int index = k == Keys.F10 ? 0 : Array.IndexOf(menuKeys, k & Keys.KeyCode);
                 var item = (ToolStripMenuItem)menu.Items[index]; item.Select();
                 if (k != Keys.F10) item.ShowDropDown();

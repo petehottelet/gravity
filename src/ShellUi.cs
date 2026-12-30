@@ -47,7 +47,7 @@ namespace Gravity
             {
                 AutoSize = false, Height = S(height), GripStyle = ToolStripGripStyle.Hidden,
                 Renderer = new FlatRenderer(), BackColor = Theme.Chrome, ForeColor = Theme.Text,
-                ImageScalingSize = new Size(S(20), S(20)), Font = new Font("Segoe UI", 9.5f),
+                ImageScalingSize = new Size(S(20), S(20)), Font = ReaderFonts.Toolbar,
                 Padding = new Padding(S(10), S(3), S(10), S(3)), TabStop = true,
                 LayoutStyle = ToolStripLayoutStyle.HorizontalStackWithOverflow,
             };
@@ -59,7 +59,7 @@ namespace Gravity
             sidebar.BackColor = Theme.Chrome;
             toc.BackColor = tocEmpty.BackColor = Theme.Chrome;
             toc.ForeColor = Theme.Text;
-            toc.ItemHeight = S(36); toc.Font = new Font("Segoe UI", 9f);
+            toc.ItemHeight = S(36); toc.Font = ReaderFonts.Body;
             toc.Indent = S(14); toc.ShowLines = false; toc.HideSelection = false;
             toc.DrawMode = TreeViewDrawMode.OwnerDrawText; toc.DrawNode += DrawOutlineNode;
             toc.AccessibleName = "Document outline";
@@ -75,18 +75,18 @@ namespace Gravity
             bOutline = new ToolStripButton("Outline") { ToolTipText = "Document outline", AutoToolTip = false };
             bPages = new ToolStripButton("Pages") { ToolTipText = "Page thumbnails", AutoToolTip = false };
             StyleShellItem(bOutline, 96, 36); StyleShellItem(bPages, 96, 36);
-            bOutline.Font = bPages.Font = new Font("Segoe UI Semibold", 9f);
+            bOutline.Font = bPages.Font = ReaderFonts.Heading;
             bOutline.Margin = bPages.Margin = Padding.Empty;
             bOutline.Click += delegate { ShowNavigation(false); };
             bPages.Click += delegate { ShowNavigation(true); };
             navigationTools.Items.AddRange(new ToolStripItem[] { bPages, bOutline });
             var metadata = new Panel { Dock = DockStyle.Top, Height = S(42), Padding = new Padding(S(20), 0, S(20), 0) };
-            navigationTitle = new SingleLineLabel { Dock = DockStyle.Fill, ForeColor = Theme.SubtleText, Font = new Font("Segoe UI Semibold", 8.25f),
+            navigationTitle = new SingleLineLabel { Dock = DockStyle.Fill, ForeColor = Theme.SubtleText, Font = ReaderFonts.SidebarTitle,
                 TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
-            navigationCount = new Label { Dock = DockStyle.Right, Width = S(65), ForeColor = Theme.SubtleText, Font = new Font("Segoe UI", 8.25f), TextAlign = ContentAlignment.MiddleRight };
+            navigationCount = new Label { Dock = DockStyle.Right, Width = S(65), ForeColor = Theme.SubtleText, Font = ReaderFonts.Subtitle, TextAlign = ContentAlignment.MiddleRight };
             metadata.Controls.Add(navigationTitle); metadata.Controls.Add(navigationCount);
             navigationPosition = new Label { Dock = DockStyle.Bottom, Height = S(44), Padding = new Padding(S(44), 0, S(12), 0),
-                ForeColor = Theme.SubtleText, Font = new Font("Segoe UI", 8.25f), TextAlign = ContentAlignment.MiddleLeft };
+                ForeColor = Theme.SubtleText, Font = ReaderFonts.Subtitle, TextAlign = ContentAlignment.MiddleLeft };
             navigationPosition.Paint += delegate(object sender, PaintEventArgs e) {
                 using (var pen = new Pen(Theme.ChromeBorder)) e.Graphics.DrawLine(pen, 0, 0, navigationPosition.Width, 0);
                 LucideIcons.Draw(e.Graphics, "book-open", new Rectangle(S(20), S(14), S(16), S(16)), Theme.SubtleText);
@@ -97,7 +97,7 @@ namespace Gravity
             // Reuse command objects and handlers in the new task-specific rows.
             toolbar.Items.Clear(); toolbar.AutoSize = false; toolbar.Height = S(58); toolbar.Dock = DockStyle.Top;
             toolbar.Padding = new Padding(S(12), S(4), S(12), S(5)); toolbar.BackColor = Theme.Chrome;
-            toolbar.ImageScalingSize = new Size(S(20), S(20)); toolbar.Font = new Font("Segoe UI", 9.5f); toolbar.TabStop = true;
+            toolbar.ImageScalingSize = new Size(S(20), S(20)); toolbar.Font = ReaderFonts.Toolbar; toolbar.TabStop = true;
             bFind = Btn("search", "Find in document (Ctrl+F)", FocusFind);
             bMenu = Btn("ellipsis", "Show application menus", delegate { SetApplicationMenus(!menuExpanded, true); });
             bExpandedMenu = Btn("ellipsis", "Hide application menus", delegate { SetApplicationMenus(false, true); });
@@ -114,7 +114,7 @@ namespace Gravity
             openingTools.Items.AddRange(new ToolStripItem[] { bSidebar, bOpen, bMenu }); commandBar.Controls.Add(openingTools);
             modeTools = new SegmentStrip { AutoSize = false, Dock = DockStyle.None, GripStyle = ToolStripGripStyle.Hidden,
                 Padding = new Padding(S(3)), CanOverflow = false, TabStop = true, ImageScalingSize = new Size(S(20), S(20)),
-                Font = new Font("Segoe UI Semibold", 9.75f), Renderer = new RoundedRenderer { WhiteSelection = true }, LayoutStyle = ToolStripLayoutStyle.HorizontalStackWithOverflow };
+                Font = ReaderFonts.Title, Renderer = new RoundedRenderer { WhiteSelection = true }, LayoutStyle = ToolStripLayoutStyle.HorizontalStackWithOverflow };
             bRead = Btn("book-open", "Read document", () => SetOrganize(false), "Read");
             StyleShellItem(bRead, 116, 38, "Read"); StyleShellItem(bOrganize, 116, 38, "Organize");
             bRead.Margin = bOrganize.Margin = Padding.Empty;
@@ -148,12 +148,12 @@ namespace Gravity
             contextMore.DropDownOpening += delegate { PopulateContextMenu(); };
             contextTools.Items.Add(contextMore);
             contextTools.Resize += delegate { if (!updating) UpdateUI(); };
-            selectionSummary = new ToolStripLabel { AutoSize = false, Width = S(142), Font = new Font("Segoe UI Semibold", 9f), TextAlign = ContentAlignment.MiddleLeft };
+            selectionSummary = new ToolStripLabel { AutoSize = false, Width = S(142), Font = ReaderFonts.Heading, TextAlign = ContentAlignment.MiddleLeft };
             selectAllPages = new ToolStripButton("Select all") { ToolTipText = "Select all pages (Ctrl+A)", ForeColor = Theme.Accent };
             selectAllPages.Click += delegate { PageAction(() => organizer.SelectAll()); };
             var selectionPanel = new Panel { Size = new Size(S(150), S(44)), BackColor = Theme.Chrome };
-            selectionText = new Label { Dock = DockStyle.Top, Height = S(22), Font = new Font("Segoe UI Semibold", 9f), ForeColor = Theme.Text };
-            selectAllLink = new LinkLabel { Dock = DockStyle.Fill, Text = "Select all", Font = new Font("Segoe UI", 8.25f), LinkColor = Theme.Accent,
+            selectionText = new Label { Dock = DockStyle.Top, Height = S(22), Font = ReaderFonts.Heading, ForeColor = Theme.Text };
+            selectAllLink = new LinkLabel { Dock = DockStyle.Fill, Text = "Select all", Font = ReaderFonts.Subtitle, LinkColor = Theme.Accent,
                 ActiveLinkColor = Theme.Accent, VisitedLinkColor = Theme.Accent, LinkBehavior = LinkBehavior.AlwaysUnderline, TabStop = true };
             selectAllLink.LinkClicked += delegate { PageAction(() => organizer.SelectAll()); };
             selectionPanel.Controls.Add(selectAllLink); selectionPanel.Controls.Add(selectionText);
@@ -169,10 +169,10 @@ namespace Gravity
             bZoomIn.Image.Dispose(); bZoomIn.Image = LucideIcons.Create("plus", S(20), Theme.Text);
             StyleShellItem(bPRotR, 88, 40, "Rotate"); StyleShellItem(bDuplicate, 102, 40, "Duplicate");
             StyleShellItem(bDelete, 84, 40, "Delete"); StyleShellItem(bExtract, 90, 40, "Extract"); StyleShellItem(bInsert, 86, 40);
-            pageBox.Size = new Size(S(44), S(32)); pageBox.Font = new Font("Segoe UI", 9f); pageBox.Margin = new Padding(S(4), S(6), S(4), S(6));
-            zoomBox.Width = S(110); zoomBox.Font = new Font("Segoe UI", 9.5f); zoomBox.Margin = new Padding(S(4), S(10), S(4), S(8));
+            pageBox.Size = new Size(S(44), S(32)); pageBox.Font = ReaderFonts.Body; pageBox.Margin = new Padding(S(4), S(6), S(4), S(6));
+            zoomBox.Width = S(110); zoomBox.Font = ReaderFonts.Toolbar; zoomBox.Margin = new Padding(S(4), S(10), S(4), S(8));
             zoomChoice = new ToolStripDropDownButton("Fit page") { ToolTipText = "Zoom", AccessibleName = "Zoom" };
-            StyleShellItem(zoomChoice, 104, 44); zoomChoice.Font = new Font("Segoe UI", 9.75f);
+            StyleShellItem(zoomChoice, 104, 44); zoomChoice.Font = ReaderFonts.Zoom;
             foreach (string value in new[] { "Fit page", "Fit width", "Actual size", "50%", "75%", "100%", "125%", "150%", "200%", "300%", "400%", "800%" })
             { string zoom = value; zoomChoice.DropDownItems.Add(value, null, delegate { ApplyZoomText(zoom); FocusCanvas(); }); }
             customZoom = new ToolStripTextBox { ToolTipText = "Type a zoom percentage and press Enter", AccessibleName = "Custom zoom percentage" };
@@ -188,7 +188,7 @@ namespace Gravity
             host.Controls.Add(contextTools);
             documentStatus = new StatusStrip { Dock = DockStyle.Bottom, SizingGrip = false, AutoSize = false, Height = S(31),
                 ShowItemToolTips = true, ImageScalingSize = new Size(S(14), S(14)),
-                BackColor = Color.FromArgb(0xF2, 0xF4, 0xF7), ForeColor = Theme.SubtleText, Padding = new Padding(S(18), 0, S(18), 0), Font = new Font("Segoe UI", 8.5f) };
+                BackColor = Color.FromArgb(0xF2, 0xF4, 0xF7), ForeColor = Theme.SubtleText, Padding = new Padding(S(18), 0, S(18), 0), Font = ReaderFonts.Small };
             positionStatus = new ToolStripStatusLabel { Spring = true, TextAlign = ContentAlignment.MiddleLeft };
             saveStatus = new ToolStripStatusLabel { TextAlign = ContentAlignment.MiddleRight,
                 ImageAlign = ContentAlignment.MiddleLeft, TextImageRelation = TextImageRelation.ImageBeforeText };
@@ -410,14 +410,12 @@ namespace Gravity
             var text = new Rectangle(S(48) + indent, e.Bounds.Y, Math.Max(1, toc.Width - S(60) - indent), toc.ItemHeight);
             var item = e.Node.Tag as OutlineItem;
             int page = item != null && active != null ? active.Doc.Find(tocBase, item.PageIndex) : -1;
-            using (var font = new Font(selected ? "Segoe UI Semibold" : "Segoe UI", 9f))
-            {
-                TextRenderer.DrawText(e.Graphics, e.Node.Text, font, text, selected ? Theme.OutlineSelectedText : Theme.Text,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-                TextRenderer.DrawText(e.Graphics, page >= 0 ? (page + 1).ToString() : "", font,
-                    new Rectangle(S(20) + indent, e.Bounds.Y, S(16), toc.ItemHeight), selected ? Theme.OutlineSelectedText : Theme.SubtleText,
-                    TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
-            }
+            var font = selected ? ReaderFonts.Heading : ReaderFonts.Body;
+            TextRenderer.DrawText(e.Graphics, e.Node.Text, font, text, selected ? Theme.OutlineSelectedText : Theme.Text,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(e.Graphics, page >= 0 ? (page + 1).ToString() : "", font,
+                new Rectangle(S(20) + indent, e.Bounds.Y, S(16), toc.ItemHeight), selected ? Theme.OutlineSelectedText : Theme.SubtleText,
+                TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
             if (e.Node.Nodes.Count > 0) LucideIcons.Draw(e.Graphics, e.Node.IsExpanded ? "chevron-down" : "chevron-right",
                 new Rectangle(Math.Max(0, e.Bounds.X - S(16)), e.Bounds.Y + S(12), S(12), S(12)), Theme.SubtleText);
             if (selected && toc.Focused) ControlPaint.DrawFocusRectangle(e.Graphics, row, Theme.Accent, Theme.Chrome);

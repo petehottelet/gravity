@@ -18,7 +18,7 @@ namespace Gravity
         public IconColorDialog(string initial)
         {
             Text = "Icon Color";
-            Font = new Font("Segoe UI", 9f);
+            Font = ReaderFonts.Body;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = FormStartPosition.CenterParent;
             MinimizeBox = MaximizeBox = ShowInTaskbar = false;

@@ -225,6 +225,53 @@ namespace Gravity.Tests
             }
         }
 
+        private static void LargePdfStartup(string dir)
+        {
+            const int pages = 4096;
+            string path = Path.Combine(dir, "large-startup.pdf");
+            StartupPdf.Write(path, pages, 128); // 64 MiB of image data in the offline suite.
+            using (var window = new MainForm(new[] { path, "--page", pages.ToString() }, true)
+                { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Bounds = new Rectangle(-4000, -4000, 1100, 800) })
+            {
+                // Test event ordering, independent of disk throughput or the OS file cache.
+                // Keep the menu open through the handoff to the requested page.
+                lock (Pdfium.Lock)
+                {
+                    window.Show();
+                    Application.DoEvents();
+                    var toggle = Field<ToolStripButton>(window, "bMenu");
+                    Check(!window.Ready && toggle != null && toggle.Visible && toggle.Enabled &&
+                        toggle.Owner.ClientRectangle.Contains(toggle.Bounds),
+                        "the menu toggle is visible and enabled before the large PDF is parsed");
+                    Check((bool)Call(window, "ProcessCmdKey", new Message(), Keys.F10) &&
+                        window.MainMenuStrip.Visible && window.MainMenuStrip.Items.OfType<ToolStripMenuItem>().Count(i => i.Visible) == 6 &&
+                        !Field<ToolStripMenuItem>(window, "miPrint").Enabled,
+                        "all six menus open while the large PDF is pending and Print waits for a document");
+                }
+                if (!PumpUntil(() => window.Ready, 15000)) throw new TimeoutException("The large PDF did not finish opening.");
+                var reader = Field<DocView>(window, "view");
+                Check(reader.PageCount == pages && reader.CurrentPage == pages - 1 &&
+                    window.MainMenuStrip.Visible && Field<ToolStripMenuItem>(window, "miPrint").Enabled,
+                    "the expanded menu stays open and Print becomes available on the requested last page");
+                Check((bool)Call(window, "ProcessCmdKey", new Message(), Keys.Escape) &&
+                    Field<ToolStripButton>(window, "bMenu").Visible && Field<ToolStrip>(window, "modeTools").Visible &&
+                    Field<ToolStrip>(window, "contextTools").Visible,
+                    "closing the large PDF's menu restores the toolbar and page controls");
+                using (var bitmap = new Bitmap(reader.Width, reader.Height))
+                {
+                    reader.DrawToBitmap(bitmap, reader.ClientRectangle);
+                    var center = PdfToClient(reader, pages - 1, 306, 396);
+                    Check(PumpUntil(() => {
+                        if (!reader.Renderer.IsIdle) return false;
+                        reader.DrawToBitmap(bitmap, reader.ClientRectangle);
+                        return bitmap.GetPixel(center.X, center.Y).GetBrightness() < 0.7f;
+                    }, 5000), "the last page of the large PDF displays its embedded image");
+                }
+                Call(window, "CloseTab", Field<DocTab>(window, "active"));
+                window.Close();
+            }
+        }
+
         public static void Run(string dir)
         {
             // A watchdog so a stray modal dialog can never hang the run.
@@ -241,6 +288,7 @@ namespace Gravity.Tests
             File.Copy(Path.Combine(dir, "B.pdf"), b, true);
 
             Startup(a, b);
+            LargePdfStartup(dir);
             form = new MainForm(new[] { a, b, o }, true);
             form.StartPosition = FormStartPosition.Manual;
             form.WindowState = FormWindowState.Normal;

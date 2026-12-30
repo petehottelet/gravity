@@ -283,6 +283,7 @@ The engine tests generate their own PDFs, then check:
 
 The UI tests open the real window off-screen and drive it with Windows mouse and keyboard messages:
 - first-show menu availability, requested-page rendering, navigation and forwarded launches
+- opening the menus while a 4,096-page PDF with 64 MiB of images loads, then rendering its last page
 - link clicks and history
 - text selection
 - zoom and layout keys
